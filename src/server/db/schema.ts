@@ -1,6 +1,7 @@
 import {
   type AnyPgColumn,
   boolean,
+  customType,
   date,
   index,
   integer,
@@ -342,6 +343,28 @@ export const exerciseComments = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.day, table.exerciseId] })],
+).enableRLS();
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
+
+// Spoken comments, only until the coach has turned them into text: then the
+// text joins exercise_comments and the recording is deleted.
+export const voiceNotes = pgTable(
+  "voice_notes",
+  {
+    // Chosen by the phone, so uploading the same recording twice is harmless.
+    id: uuid("id").primaryKey(),
+    userId: uuid("user_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    seconds: integer("seconds").notNull(),
+    mimeType: text("mime_type").notNull(),
+    audio: bytea("audio").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("voice_notes_user_id_day_idx").on(table.userId, table.day)],
 ).enableRLS();
 
 // The phone running the step counter app (android/), one per user. Holds only

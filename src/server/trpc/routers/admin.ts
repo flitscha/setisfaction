@@ -8,6 +8,7 @@ import {
   coachReviews,
   dailyCheckins,
   exerciseComments,
+  voiceNotes,
   exerciseGroups,
   exercisePrSettings,
   exercises,
@@ -95,6 +96,7 @@ export const adminRouter = router({
       await tx.delete(exerciseGroups).where(eq(exerciseGroups.userId, input.userId));
       await tx.delete(dailyCheckins).where(eq(dailyCheckins.userId, input.userId));
       await tx.delete(planSkips).where(eq(planSkips.userId, input.userId));
+      await tx.delete(voiceNotes).where(eq(voiceNotes.userId, input.userId));
       await tx.delete(exerciseComments).where(eq(exerciseComments.userId, input.userId));
       await tx.delete(stepDevices).where(eq(stepDevices.userId, input.userId));
       await tx.delete(coachReviews).where(eq(coachReviews.userId, input.userId));

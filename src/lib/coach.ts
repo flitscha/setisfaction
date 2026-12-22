@@ -15,7 +15,9 @@ export type Muscle = (typeof MUSCLES)[number];
 
 // Suggestions that fill in the free-text reason with one tap.
 export const SKIP_REASONS = ["sore", "pain", "tired", "no_time", "no_motivation", "no_equipment"] as const;
-export const MAX_NOTE_LENGTH = 500;
+// Roomy enough for transcribed recordings.
+export const MAX_NOTE_LENGTH = 5000;
+export const MAX_VOICE_SECONDS = 5 * 60;
 
 export const DEFAULT_STEP_GOAL = 8000;
 

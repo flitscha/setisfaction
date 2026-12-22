@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, CalendarClock } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, CalendarClock } from "lucide-react";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import type { AppRouter } from "@/server/trpc/routers/_app";
 import { trpc } from "@/lib/trpc/client";
@@ -14,6 +14,7 @@ import { ExerciseTitle } from "@/components/exercises/exercise-title";
 import { RestTimer } from "./rest-timer";
 import { SkipDialog } from "./skip-dialog";
 import { useLocale, useT, type TranslationKey } from "@/lib/i18n/context";
+import { compareWithTarget } from "@/lib/set-target";
 import { translateExerciseName } from "@/lib/i18n/exercise-names";
 
 type TodayWorkout = NonNullable<inferRouterOutputs<AppRouter>["trainingPlan"]["todayWorkout"]>;
@@ -65,6 +66,34 @@ function slotLabel(exercise: PlanExercise, slotIndex: number, t: (key: Translati
   }
 
   return anyDefined ? parts.join(" · ") : t("planCard.setN", { n: slotIndex + 1 });
+}
+
+// A logged set shows what was actually done, and next to it what was planned
+// if that's different: "12/10" with an arrow up, "8/10" with one down.
+function LoggedPill({ exercise, slotIndex }: { exercise: PlanExercise; slotIndex: number }) {
+  const t = useT();
+  // Optional: a cached workout from the previous version doesn't have it.
+  const logged = exercise.logged?.[slotIndex];
+  if (!logged) return <SlotPill label={slotLabel(exercise, slotIndex, t)} done />;
+  const { label, result } = compareWithTarget(logged, {
+    reps: targetAt(exercise.targetReps, slotIndex),
+    timeSeconds: targetAt(exercise.targetTimeSeconds, slotIndex),
+    weightKg: targetAt(exercise.targetWeightKg, slotIndex),
+  });
+  if (result !== "over" && result !== "under") {
+    return <SlotPill label={label || t("planCard.setN", { n: slotIndex + 1 })} done />;
+  }
+  const Arrow = result === "over" ? ArrowUp : ArrowDown;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-medium ${
+        result === "over" ? "bg-accent text-accent-foreground" : "bg-amber-400 text-amber-950"
+      }`}
+    >
+      <Arrow size={12} strokeWidth={3} aria-label={t(result === "over" ? "planCard.overTarget" : "planCard.underTarget")} />
+      {label}
+    </span>
+  );
 }
 
 function SlotPill({ label, done }: { label: string; done: boolean }) {
@@ -130,7 +159,16 @@ export function PlanWorkoutCard({
       utils.trainingPlan.todayWorkout.setData(queryInput, (old) => {
         if (!old) return old;
         const exercises = old.exercises.map((e) =>
-          e.exerciseId === input.exerciseId ? { ...e, loggedCount: Math.min(e.setsCount, e.loggedCount + 1) } : e,
+          e.exerciseId === input.exerciseId
+            ? {
+                ...e,
+                loggedCount: Math.min(e.setsCount, e.loggedCount + 1),
+                logged: [
+                  ...(e.logged ?? []),
+                  { reps: input.reps ?? null, timeSeconds: input.timeSeconds ?? null, weightKg: input.weightKg ?? null },
+                ],
+              }
+            : e,
         );
         return { ...old, exercises, isComplete: exercises.every((e) => e.loggedCount >= e.setsCount || !!e.skipReason) };
       });
@@ -241,9 +279,13 @@ export function PlanWorkoutCard({
                 />
 
                 <div className="flex flex-wrap gap-2">
-                  {Array.from({ length: exercise.setsCount }, (_, i) => (
-                    <SlotPill key={i} label={slotLabel(exercise, i, t)} done={i < exercise.loggedCount} />
-                  ))}
+                  {Array.from({ length: exercise.setsCount }, (_, i) =>
+                    i < exercise.loggedCount ? (
+                      <LoggedPill key={i} exercise={exercise} slotIndex={i} />
+                    ) : (
+                      <SlotPill key={i} label={slotLabel(exercise, i, t)} done={false} />
+                    ),
+                  )}
                 </div>
 
                 {done ? (

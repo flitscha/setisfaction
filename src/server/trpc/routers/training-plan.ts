@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, asc, count, eq, gte, inArray, lt } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
 import { exercises, planSkips, sets, trainingPlanWorkouts, trainingPlans, workoutExercises, workouts } from "@/server/db/schema";
@@ -74,8 +74,8 @@ async function loadWorkoutProgress(
 
   if (exerciseRows.length === 0) return null;
 
-  const loggedCountsQuery = db
-    .select({ exerciseId: sets.exerciseId, loggedCount: count() })
+  const loggedSetsQuery = db
+    .select({ exerciseId: sets.exerciseId, reps: sets.reps, timeSeconds: sets.timeSeconds, weightKg: sets.weightKg })
     .from(sets)
     .where(
       and(
@@ -88,22 +88,22 @@ async function loadWorkoutProgress(
         lt(sets.performedAt, dayEnd),
       ),
     )
-    .groupBy(sets.exerciseId);
+    .orderBy(asc(sets.performedAt));
   const skipsQuery = dayKey
     ? db
         .select({ exerciseId: planSkips.exerciseId, reason: planSkips.reason })
         .from(planSkips)
         .where(and(eq(planSkips.userId, userId), eq(planSkips.day, dayKey)))
     : [];
-  const [loggedCounts, skips] = await Promise.all([loggedCountsQuery, skipsQuery]);
+  const [loggedSets, skips] = await Promise.all([loggedSetsQuery, skipsQuery]);
   const skipReasonByExercise = new Map(skips.map((s) => [s.exerciseId, s.reason]));
-  const loggedByExercise = new Map(loggedCounts.map((r) => [r.exerciseId, r.loggedCount]));
 
-  const exercisesWithProgress = exerciseRows.map((e) => ({
-    ...e,
-    loggedCount: loggedByExercise.get(e.exerciseId) ?? 0,
-    skipReason: skipReasonByExercise.get(e.exerciseId) ?? null,
-  }));
+  const exercisesWithProgress = exerciseRows.map((e) => {
+    const logged = loggedSets
+      .filter((s) => s.exerciseId === e.exerciseId)
+      .map(({ reps, timeSeconds, weightKg }) => ({ reps, timeSeconds, weightKg }));
+    return { ...e, logged, loggedCount: logged.length, skipReason: skipReasonByExercise.get(e.exerciseId) ?? null };
+  });
   const isComplete = exercisesWithProgress.every((e) => e.loggedCount >= e.setsCount || e.skipReason !== null);
   return { exercises: exercisesWithProgress, isComplete };
 }

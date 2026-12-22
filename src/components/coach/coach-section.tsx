@@ -12,6 +12,7 @@ import { useLocale, useT } from "@/lib/i18n/context";
 import { trpc } from "@/lib/trpc/client";
 import { StepCounterConnection } from "./step-counter-connection";
 import { lastSevenDays, useCoachOverview } from "./use-coach-overview";
+import { useVoiceUpload } from "./use-voice-notes";
 
 type Overview = NonNullable<inferRouterOutputs<AppRouter>["coach"]["overview"]>;
 type Checkin = Overview["checkins"][number];
@@ -31,6 +32,8 @@ const inputClass = "border border-card-border rounded-lg px-3 py-2 bg-transparen
 export function CoachSection({ now, isReadOnly }: { now: Date; isReadOnly: boolean }) {
   const t = useT();
   const { data } = useCoachOverview();
+  const { data: me } = trpc.auth.me.useQuery();
+  useVoiceUpload(data && !isReadOnly ? me?.username : undefined);
   const days = lastSevenDays(now);
   const [day, setDay] = useState<"today" | "yesterday">("today");
   if (!data) return null;

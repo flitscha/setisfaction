@@ -283,6 +283,7 @@ const animations: Record<string, ExerciseAnimation> = {
   "Planche (Full)": { muscles: ["shoulders", "chest", "core"], pose: planche({ thigh: 181, shin: 181 }, 57), scene: parallettes(gripX), steps: held, still: 1, view: LOW_VIEW },
 
   "L-Sit": { muscles: ["core", "quads", "triceps"], pose: lSit(88, 91, { thigh: 1, shin: 1 }), scene: parallettes(gripX), steps: held, still: 1, view: LOW_VIEW },
+  "L-Sit (Tuck)": { muscles: ["core", "triceps", "quads"], pose: lSit(84, 91, { thigh: 62, shin: -78, toe: 355 }), scene: parallettes(gripX), steps: held, still: 1, view: LOW_VIEW },
   "L-Sit (Straddle)": {
     muscles: ["core", "quads", "triceps"],
     pose: lSit(80, 89, { thigh: 3, shin: 3, scale: 0.8, spread: 8 }),

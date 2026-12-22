@@ -14,6 +14,7 @@ const cues: Record<string, string> = {
   "Planche (Straddle)": "Körper waagrecht, Beine gestreckt und weit gegrätscht. Arme gestreckt, Schultern weit vor den Händen.",
   "Planche (Full)": "Körper waagrecht, Beine gestreckt und geschlossen. Arme bleiben durchgestreckt.",
   "L-Sit": "Arme gestreckt, Schultern nach unten drücken. Beine gestreckt und waagrecht nach vorne halten. Leichter: Knie anziehen.",
+  "L-Sit (Tuck)": "Arme gestreckt, Schultern nach unten drücken. Knie zur Brust ziehen und die Füße vom Boden lösen. Wenn das leicht wird, erst ein Bein strecken.",
   "L-Sit (Straddle)": "Wie der L-Sit, aber mit weit gegrätschten Beinen. Die Hände stehen zwischen den Beinen.",
   "L-Sit (Compressed)": "Wie der L-Sit, aber der Oberkörper lehnt nach vorne über die Hände und die Beine sind etwas höher.",
   "Seated Alternating Leg Raises (L-Sit Prep)": "Aufrecht sitzen, Hände neben der Hüfte. Abwechselnd ein gestrecktes Bein anheben, ohne nach hinten zu lehnen.",

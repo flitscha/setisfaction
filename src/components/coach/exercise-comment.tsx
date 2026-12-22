@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare, Mic } from "lucide-react";
+import { MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { MAX_NOTE_LENGTH } from "@/lib/coach";
 import { toLocalDateKey } from "@/lib/date";
 import { useT } from "@/lib/i18n/context";
 import { trpc } from "@/lib/trpc/client";
-import { NoteField } from "./note-field";
-import { speechSupported } from "./use-speech-input";
 import { useCoachOverview } from "./use-coach-overview";
+import { VoiceNoteList } from "./voice-note-list";
+import { enqueueNote } from "./voice-queue";
+import { VoiceRecorder } from "./voice-recorder";
 
 // Today's free-text comment on one exercise, for the weekly analysis to read.
 // Renders nothing for an account without the coach features.
@@ -17,7 +20,8 @@ export function ExerciseComment({ exerciseId, isReadOnly }: { exerciseId: string
   const utils = trpc.useUtils();
   const { data } = useCoachOverview();
   const [draft, setDraft] = useState<string | null>(null);
-  const [startWith, setStartWith] = useState<"typing" | "speaking">("typing");
+  const { data: me } = trpc.auth.me.useQuery();
+  const day = toLocalDateKey(new Date());
   const save = trpc.coach.saveComment.useMutation({
     onSuccess: async () => {
       await utils.coach.overview.invalidate();
@@ -32,18 +36,21 @@ export function ExerciseComment({ exerciseId, isReadOnly }: { exerciseId: string
   if (draft !== null) {
     return (
       <div className="flex flex-col gap-2">
-        <NoteField
+        <Textarea
+          autoFocus
+          rows={3}
+          className="border border-card-border rounded-lg px-3 py-2 bg-transparent w-full text-sm"
+          maxLength={MAX_NOTE_LENGTH}
           value={draft}
-          onChange={setDraft}
+          onChange={(e) => setDraft(e.target.value)}
           placeholder={t("comment.placeholder")}
-          label={t("comment.add")}
-          startWith={startWith}
+          aria-label={t("comment.add")}
         />
         <div className="flex gap-2">
           <Button
             className="flex-1"
             disabled={save.isPending}
-            onClick={() => save.mutate({ day: toLocalDateKey(new Date()), exerciseId, body: draft })}
+            onClick={() => save.mutate({ day, exerciseId, body: draft })}
           >
             {save.isPending ? t("common.saving") : t("common.save")}
           </Button>
@@ -56,33 +63,33 @@ export function ExerciseComment({ exerciseId, isReadOnly }: { exerciseId: string
     );
   }
 
-  if (isReadOnly) return saved ? <p className="text-sm text-muted whitespace-pre-line">{saved}</p> : null;
+  const recordings = (
+    <VoiceNoteList username={me?.username} day={day} exerciseId={exerciseId} uploaded={data.voiceNotes ?? []} isReadOnly={isReadOnly} />
+  );
 
-  function open(how: "typing" | "speaking") {
-    setStartWith(how);
-    setDraft(saved ?? "");
+  if (isReadOnly) {
+    return (
+      <>
+        {saved && <p className="text-sm text-muted whitespace-pre-line">{saved}</p>}
+        {recordings}
+      </>
+    );
   }
 
   return (
-    <div className="flex items-center justify-between gap-2">
-      <button
-        type="button"
-        onClick={() => open("typing")}
-        className="flex items-start gap-1.5 py-1.5 text-sm text-muted text-left hover:text-foreground min-w-0"
-      >
-        <MessageSquare size={16} className="shrink-0 mt-0.5" />
-        <span className="whitespace-pre-line break-words min-w-0">{saved ?? t("comment.add")}</span>
-      </button>
-      {speechSupported() && (
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-2">
         <button
           type="button"
-          onClick={() => open("speaking")}
-          className="flex shrink-0 items-center gap-1.5 rounded-full border border-card-border px-3 min-h-11 text-sm text-muted hover:text-foreground"
+          onClick={() => setDraft(saved ?? "")}
+          className="flex items-start gap-1.5 py-1.5 text-sm text-muted text-left hover:text-foreground min-w-0"
         >
-          <Mic size={16} />
-          {t("voice.start")}
+          <MessageSquare size={16} className="shrink-0 mt-0.5" />
+          <span className="whitespace-pre-line break-words min-w-0">{saved ?? t("comment.add")}</span>
         </button>
-      )}
+        {me && <VoiceRecorder onRecorded={(recording) => enqueueNote({ ...recording, username: me.username, day, exerciseId })} />}
+      </div>
+      {recordings}
     </div>
   );
 }

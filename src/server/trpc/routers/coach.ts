@@ -1,8 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
-import { DEFAULT_STEP_GOAL, MAX_NOTE_LENGTH, MUSCLES, medianRestSeconds } from "@/lib/coach";
+import { DEFAULT_STEP_GOAL, MAX_NOTE_LENGTH, MAX_VOICE_SECONDS, MUSCLES, medianRestSeconds } from "@/lib/coach";
 import { db } from "@/server/db";
 import {
   coachReviews,
@@ -13,11 +13,14 @@ import {
   profiles,
   sets,
   stepDevices,
+  voiceNotes,
 } from "@/server/db/schema";
 import { hashStepToken } from "@/server/db/step-token";
 import { readProcedure, router, writeProcedure } from "../trpc";
 
 const dayKey = z.iso.date();
+// Weeks of notes; they are deleted once transcribed.
+const MAX_STORED_VOICE_NOTES = 200;
 const REST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 async function isCoachEnabled(userId: string): Promise<boolean> {
@@ -52,7 +55,7 @@ export const coachRouter = router({
   overview: readProcedure.input(z.object({ from: dayKey, to: dayKey })).query(async ({ ctx, input }) => {
     if (!(await isCoachEnabled(ctx.viewUserId))) return null;
 
-    const [checkins, [review], recentSets, comments, [device]] = await Promise.all([
+    const [checkins, [review], recentSets, comments, recordings, [device]] = await Promise.all([
       db
         .select()
         .from(dailyCheckins)
@@ -81,6 +84,11 @@ export const coachRouter = router({
         .from(exerciseComments)
         .where(and(eq(exerciseComments.userId, ctx.viewUserId), eq(exerciseComments.day, input.to))),
       db
+        .select({ id: voiceNotes.id, exerciseId: voiceNotes.exerciseId, seconds: voiceNotes.seconds })
+        .from(voiceNotes)
+        .where(and(eq(voiceNotes.userId, ctx.viewUserId), eq(voiceNotes.day, input.to)))
+        .orderBy(asc(voiceNotes.createdAt)),
+      db
         .select({ lastSyncAt: stepDevices.lastSyncAt })
         .from(stepDevices)
         .where(eq(stepDevices.userId, ctx.viewUserId)),
@@ -89,6 +97,7 @@ export const coachRouter = router({
     return {
       checkins,
       comments,
+      voiceNotes: recordings,
       // Set once the phone has reported steps at least once.
       lastStepSyncAt: device?.lastSyncAt ?? null,
       review: review ?? null,
@@ -174,6 +183,43 @@ export const coachRouter = router({
         });
       return { success: true };
     }),
+
+  addVoiceNote: coachWriteProcedure
+    .input(
+      z.object({
+        id: z.string().uuid(),
+        day: dayKey,
+        exerciseId: z.string().uuid(),
+        seconds: z.number().int().min(1).max(MAX_VOICE_SECONDS),
+        mimeType: z.string().regex(/^audio\/[\w.+-]+(; ?codecs=[\w.,"+-]+)?$/),
+        // Below the 4.5 MB Vercel accepts per request.
+        audio: z.base64().min(1).max(4_000_000),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      await assertCanUseExercises([input.exerciseId], ctx.userId);
+      const [{ stored }] = await db.select({ stored: count() }).from(voiceNotes).where(eq(voiceNotes.userId, ctx.userId));
+      if (stored >= MAX_STORED_VOICE_NOTES) throw new TRPCError({ code: "TOO_MANY_REQUESTS" });
+      await db
+        .insert(voiceNotes)
+        .values({ ...input, userId: ctx.userId, audio: Buffer.from(input.audio, "base64") })
+        .onConflictDoNothing();
+      return { success: true };
+    }),
+
+  voiceAudio: readProcedure.input(z.object({ id: z.string().uuid() })).query(async ({ ctx, input }) => {
+    const [note] = await db
+      .select({ mimeType: voiceNotes.mimeType, audio: voiceNotes.audio })
+      .from(voiceNotes)
+      .where(and(eq(voiceNotes.id, input.id), eq(voiceNotes.userId, ctx.viewUserId)));
+    if (!note) throw new TRPCError({ code: "NOT_FOUND" });
+    return { mimeType: note.mimeType, audio: note.audio.toString("base64") };
+  }),
+
+  deleteVoiceNote: coachWriteProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
+    await db.delete(voiceNotes).where(and(eq(voiceNotes.id, input.id), eq(voiceNotes.userId, ctx.userId)));
+    return { success: true };
+  }),
 
   // Replaces any earlier token, so connecting a new phone cuts off the old
   // one. The token itself is only ever returned here, never stored.

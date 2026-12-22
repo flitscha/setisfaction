@@ -101,7 +101,8 @@ export default function TodayPage() {
 
   const updateSet = trpc.set.update.useMutation({
     onSuccess: async () => {
-      await utils.set.listByDay.invalidate();
+      // The plan card shows the logged values too.
+      await Promise.all([utils.set.listByDay.invalidate(), utils.trainingPlan.todayWorkout.invalidate()]);
       setEditingSet(null);
     },
   });

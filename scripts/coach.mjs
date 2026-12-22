@@ -4,11 +4,20 @@
 //
 //   node scripts/coach.mjs report <username>
 //   node scripts/coach.mjs apply <username> <plan.json> [--dry-run]
+//   node scripts/coach.mjs voice <username> <folder>
+//   node scripts/coach.mjs voice-done <username> <folder>
 //   node scripts/coach.mjs enable <username> [true|false]
+//
+// "voice" downloads the recorded comments and transcribes them on this computer
+// (transcribe.py) into <folder>/notes.json. After correcting the texts there,
+// "voice-done" adds them to the exercise comments and deletes the recordings.
 //
 // The plan format is planSchema below. The coaching rules and personal goals
 // are in coach.local.md, which is deliberately not in the (public) repository.
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { config } from "dotenv";
 import postgres from "postgres";
 import { z } from "zod";
@@ -72,8 +81,8 @@ const planSchema = z.object({
 });
 
 const [command, username, ...rest] = process.argv.slice(2);
-if (!["report", "apply", "enable"].includes(command) || !username) {
-  console.error("Usage: node scripts/coach.mjs report|apply|enable <username> [...]");
+if (!["report", "apply", "voice", "voice-done", "enable"].includes(command) || !username) {
+  console.error("Usage: node scripts/coach.mjs report|apply|voice|voice-done|enable <username> [...]");
   process.exit(1);
 }
 
@@ -144,6 +153,9 @@ async function report() {
       select c.day::text, e.name as exercise, c.body as comment from exercise_comments c
       join exercises e on e.id = c.exercise_id
       where c.user_id = ${userId} and c.day > current_date - ${REPORT_WEEKS * 7}::int order by c.day`;
+    const pendingVoiceNotes = await tx`
+      select v.day::text, e.name as exercise, v.seconds from voice_notes v
+      join exercises e on e.id = v.exercise_id where v.user_id = ${userId} order by v.created_at`;
     const reviews = await tx`
       select day::text, summary, step_goal as "stepGoal", plan from coach_reviews
       where user_id = ${userId} order by day desc limit 4`;
@@ -153,7 +165,7 @@ async function report() {
       category: e.category,
       tracks: ["reps", "time", "weight"].filter((field) => e[`tracks_${field}`]),
     }));
-    return { generatedAt: new Date(), activePlan: await currentPlan(tx, userId), reviews, checkins, skips, comments, bests, sets, catalog };
+    return { generatedAt: new Date(), activePlan: await currentPlan(tx, userId), reviews, checkins, skips, comments, pendingVoiceNotes, bests, sets, catalog };
   });
 
   // One entry per line: compact, but still readable in a terminal.
@@ -239,6 +251,64 @@ async function apply() {
   }
 }
 
+const notesSchema = z.array(
+  z.object({ id: z.uuid(), day: z.string(), exercise: z.string(), seconds: z.number(), text: z.string().trim() }),
+);
+
+function voiceFolder() {
+  if (!rest[0]) throw new Error("Missing the folder for the recordings");
+  return rest[0];
+}
+
+async function voice() {
+  const folder = voiceFolder();
+  const rows = await sql.begin("read only", async (tx) => {
+    const userId = await coachedUserId(tx);
+    return tx`
+      select v.id, v.day::text, e.name as exercise, v.seconds, v.audio from voice_notes v
+      join exercises e on e.id = v.exercise_id where v.user_id = ${userId} order by v.created_at`;
+  });
+  if (rows.length === 0) return console.log("No voice notes waiting.");
+
+  mkdirSync(folder, { recursive: true });
+  const files = rows.map((row) => join(folder, `${row.id}.audio`));
+  rows.forEach((row, i) => writeFileSync(files[i], row.audio));
+  // Takes a few minutes without a GPU, most of it for loading the model.
+  const output = execFileSync("python", [fileURLToPath(new URL("transcribe.py", import.meta.url)), ...files], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+  const texts = new Map(output.trim().split(/\r?\n/).map((line) => JSON.parse(line)).map((r) => [r.file, r.text]));
+  const notes = rows.map(({ id, day, exercise, seconds }, i) => ({ id, day, exercise, seconds, text: texts.get(files[i]) ?? "" }));
+  writeFileSync(join(folder, "notes.json"), JSON.stringify(notes, null, 2));
+  for (const note of notes) console.log(JSON.stringify(note));
+}
+
+async function voiceDone() {
+  const folder = voiceFolder();
+  const notes = notesSchema.parse(JSON.parse(readFileSync(join(folder, "notes.json"), "utf8")));
+  await sql.begin(async (tx) => {
+    const userId = await coachedUserId(tx);
+    for (const { id, day, exercise, text } of notes) {
+      if (text === "") {
+        console.log(`Kept, because its text is empty: ${exercise} (${day})`);
+        continue;
+      }
+      // Deleted in the same transaction, so a note is never lost or added twice.
+      const [note] = await tx`
+        delete from voice_notes where id = ${id} and user_id = ${userId} returning day::text, exercise_id`;
+      if (!note) continue;
+      await tx`
+        insert into exercise_comments (user_id, day, exercise_id, body)
+        values (${userId}, ${note.day}, ${note.exercise_id}, ${text})
+        on conflict (user_id, day, exercise_id) do update
+          set body = exercise_comments.body || E'\\n' || excluded.body, updated_at = now()`;
+      rmSync(join(folder, `${id}.audio`), { force: true });
+      console.log(`Added to the comment and deleted: ${exercise} (${day})`);
+    }
+  });
+}
+
 async function enable() {
   const value = rest[0] !== "false";
   const { user_id: userId } = await findUser(sql);
@@ -247,7 +317,7 @@ async function enable() {
 }
 
 try {
-  await { report, apply, enable }[command]();
+  await { report, apply, voice, "voice-done": voiceDone, enable }[command]();
 } catch (error) {
   console.error(error instanceof z.ZodError ? z.prettifyError(error) : error.message);
   process.exitCode = 1;

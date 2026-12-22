@@ -197,6 +197,8 @@ export const en = {
   "workoutForm.namePlaceholder": "e.g. Pull Day",
 
   // Plan workout card (Today's checklist).
+  "planCard.overTarget": "More than planned:",
+  "planCard.underTarget": "Less than planned:",
   "planCard.today": "Today's plan",
   "planCard.catchUp": "Missed yesterday — catch up",
   "planCard.allSetsDone": "All sets done",
@@ -423,13 +425,15 @@ export const en = {
   "animation.hold": "Hold",
   "animation.release": "Release",
 
-  "voice.start": "Speak",
-  "voice.more": "Add more",
-  "voice.stop": "Done",
-  "voice.listening": "Listening …",
-  "voice.blocked": "This site isn't allowed to use the microphone. You can change that in your browser settings.",
-  "voice.nothing": "Didn't hear anything. Please try again.",
-  "voice.unavailable": "Speaking doesn't work in this browser right now. Use the microphone on your keyboard, or open the app in Chrome.",
+  "voice.start": "Record",
+  "voice.stop": "Done {time}",
+  "voice.note": "Voice note",
+  "voice.play": "Play voice note",
+  "voice.pause": "Pause voice note",
+  "voice.waiting": "Saved on this phone, uploads once you're online",
+  "voice.confirmDelete": "Delete this voice note?",
+  "voice.failed": "That didn't work. Please try again.",
+  "voice.blocked": "Can't reach the microphone. Please allow it for this site in your browser settings.",
 
   "steps.setUp": "Count steps automatically",
   "steps.intro": "On your Android phone: install the small step app, then connect it. After that it counts in the background.",
