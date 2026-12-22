@@ -3,10 +3,12 @@
 # the way to the server? The made-up token must come back as "no longer valid".
 set -euo pipefail
 PKG=app.setisfaction.steps
+# uiautomator switches to single quotes when the text itself contains double ones.
+ATTRIBUTE="(text|bounds)=(\"[^\"]*\"|'[^']*')"
 
 screen() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '\n' ' ' | grep -oE '(text|bounds)="[^"]*"' | paste -sd' ' || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '\n' ' ' | grep -oE "$ATTRIBUTE" | paste -sd' ' || true
 }
 
 wait_for() {
