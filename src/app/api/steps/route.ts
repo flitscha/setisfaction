@@ -27,19 +27,21 @@ export async function POST(request: Request) {
   // A repeated day would make the upsert below touch the same row twice.
   const days = new Map(parsed.data.days.map((d) => [d.day, d.steps]));
 
+  // Just a check that the token works, sent when the phone can't count yet.
+  // Doesn't touch lastSyncAt, or the web app would claim it's counting.
+  if (days.size === 0) return Response.json({ success: true });
+
   await db.transaction(async (tx) => {
-    if (days.size > 0) {
-      await tx
-        .insert(dailyCheckins)
-        .values([...days].map(([day, steps]) => ({ userId: device.userId, day, steps })))
-        // Never lowers a day: the phone only knows the steps since it was
-        // connected, which can be fewer than what was typed in before.
-        // updatedAt stays, since it marks edits made in the check-in form.
-        .onConflictDoUpdate({
-          target: [dailyCheckins.userId, dailyCheckins.day],
-          set: { steps: sql`greatest(${dailyCheckins.steps}, excluded.steps)` },
-        });
-    }
+    await tx
+      .insert(dailyCheckins)
+      .values([...days].map(([day, steps]) => ({ userId: device.userId, day, steps })))
+      // Never lowers a day: the phone only knows the steps since it was
+      // connected, which can be fewer than what was typed in before.
+      // updatedAt stays, since it marks edits made in the check-in form.
+      .onConflictDoUpdate({
+        target: [dailyCheckins.userId, dailyCheckins.day],
+        set: { steps: sql`greatest(${dailyCheckins.steps}, excluded.steps)` },
+      });
     await tx.update(stepDevices).set({ lastSyncAt: new Date() }).where(eq(stepDevices.userId, device.userId));
   });
   return Response.json({ success: true });

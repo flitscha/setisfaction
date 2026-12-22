@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.Collections;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.TimeUnit;
@@ -99,9 +100,14 @@ final class StepSync {
         if (!hasPermission(context)) return new Result(Status.NO_PERMISSION, 0, null);
         int available = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(
                 context, LocalRecordingClient.LOCAL_RECORDING_CLIENT_MIN_VERSION_CODE);
-        if (available != ConnectionResult.SUCCESS) return new Result(Status.NO_PLAY_SERVICES, 0, null);
 
         try {
+            if (available != ConnectionResult.SUCCESS) {
+                // An empty report only checks the token, so a broken connection
+                // shows up now rather than after updating Play services.
+                boolean unauthorized = send(token, Collections.emptyMap()) == 401;
+                return new Result(unauthorized ? Status.UNAUTHORIZED : Status.NO_PLAY_SERVICES, 0, null);
+            }
             Map<LocalDate, Integer> steps = readSteps(context);
             int code = send(token, steps);
             Integer today = steps.get(LocalDate.now());
@@ -133,6 +139,9 @@ final class StepSync {
                 .build();
 
         Map<LocalDate, Integer> steps = new TreeMap<>();
+        // Always report today, even with no steps yet: that's what tells
+        // Setisfaction that counting works.
+        steps.put(now.toLocalDate(), 0);
         for (LocalBucket bucket : Tasks.await(client.readData(request), 30, TimeUnit.SECONDS).getBuckets()) {
             LocalDate day = Instant.ofEpochSecond(bucket.getStartTime(TimeUnit.SECONDS)).atZone(zone).toLocalDate();
             for (LocalDataSet dataSet : bucket.getDataSets()) {
