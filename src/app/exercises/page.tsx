@@ -25,7 +25,7 @@ export default function ExercisesPage() {
   const groupNameById = new Map((groups ?? []).map((g) => [g.id, g.name]));
   // Translated once here (not inside ExerciseCard) so both the grouped
   // browse view and the search below work off the same display names.
-  const displayExercises = (exercises ?? []).map((e) => ({ ...e, name: translateExerciseName(e, locale) }));
+  const displayExercises = (exercises ?? []).map((e) => ({ ...e, originalName: e.name, name: translateExerciseName(e, locale) }));
   // Searching drops the grouping in favor of one filtered, relevance-ranked
   // list — the point is to catch near-duplicates before creating one.
   // Matches against the name as shown and, when that finds nothing, falls

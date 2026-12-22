@@ -41,9 +41,15 @@ export function CoachSection({ now, isReadOnly }: { now: Date; isReadOnly: boole
   // Steps alone don't count: the phone reports those by itself.
   const checkedInToday = data.checkins.some((c) => c.day === days[6] && c.soreness !== null);
 
-  // Collapsed by default so the day's workout stays at the top of the page.
+  // Collapsed by default so the day's workout stays near the top of the page,
+  // except the steps: hidden in the check-in, connecting the phone wasn't found.
   return (
     <div className="flex flex-col gap-3">
+      <Card className="flex flex-col gap-3">
+        <StepsWeek overview={data} days={days} />
+        {!isReadOnly && <StepCounterConnection lastSyncAt={data.lastStepSyncAt ?? null} />}
+      </Card>
+
       {data.review && (
         <CollapsibleSection
           title={t("coach.review")}
@@ -62,9 +68,6 @@ export function CoachSection({ now, isReadOnly }: { now: Date; isReadOnly: boole
         storageKey="coach-checkin"
       >
         <Card className="flex flex-col gap-4">
-          <StepsWeek overview={data} days={days} />
-          {!isReadOnly && <StepCounterConnection lastSyncAt={data.lastStepSyncAt ?? null} />}
-
           {!isReadOnly && (
             <>
               <div className="flex gap-2">

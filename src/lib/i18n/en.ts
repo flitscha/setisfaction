@@ -414,6 +414,23 @@ export const en = {
   "comment.add": "Comment",
   "comment.placeholder": "e.g. too easy, or: felt it in the wrist",
 
+  "animation.show": "{name}: show how it's done",
+  "animation.play": "Play animation",
+  "animation.pause": "Pause animation",
+  "animation.start": "Get into position",
+  "animation.down": "Slowly",
+  "animation.up": "With power",
+  "animation.hold": "Hold",
+  "animation.release": "Release",
+
+  "voice.start": "Speak",
+  "voice.more": "Add more",
+  "voice.stop": "Done",
+  "voice.listening": "Listening …",
+  "voice.blocked": "This site isn't allowed to use the microphone. You can change that in your browser settings.",
+  "voice.nothing": "Didn't hear anything. Please try again.",
+  "voice.unavailable": "Speaking doesn't work in this browser right now. Use the microphone on your keyboard, or open the app in Chrome.",
+
   "steps.setUp": "Count steps automatically",
   "steps.intro": "On your Android phone: install the small step app, then connect it. After that it counts in the background.",
   "steps.download": "1. Download the app",

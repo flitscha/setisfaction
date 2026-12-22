@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Mic } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { MAX_NOTE_LENGTH } from "@/lib/coach";
 import { toLocalDateKey } from "@/lib/date";
 import { useT } from "@/lib/i18n/context";
 import { trpc } from "@/lib/trpc/client";
+import { NoteField } from "./note-field";
+import { speechSupported } from "./use-speech-input";
 import { useCoachOverview } from "./use-coach-overview";
 
 // Today's free-text comment on one exercise, for the weekly analysis to read.
@@ -17,6 +17,7 @@ export function ExerciseComment({ exerciseId, isReadOnly }: { exerciseId: string
   const utils = trpc.useUtils();
   const { data } = useCoachOverview();
   const [draft, setDraft] = useState<string | null>(null);
+  const [startWith, setStartWith] = useState<"typing" | "speaking">("typing");
   const save = trpc.coach.saveComment.useMutation({
     onSuccess: async () => {
       await utils.coach.overview.invalidate();
@@ -31,15 +32,12 @@ export function ExerciseComment({ exerciseId, isReadOnly }: { exerciseId: string
   if (draft !== null) {
     return (
       <div className="flex flex-col gap-2">
-        <Textarea
-          autoFocus
-          rows={3}
-          className="border border-card-border rounded-lg px-3 py-2 bg-transparent w-full text-sm"
-          maxLength={MAX_NOTE_LENGTH}
+        <NoteField
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={setDraft}
           placeholder={t("comment.placeholder")}
-          aria-label={t("comment.add")}
+          label={t("comment.add")}
+          startWith={startWith}
         />
         <div className="flex gap-2">
           <Button
@@ -60,14 +58,31 @@ export function ExerciseComment({ exerciseId, isReadOnly }: { exerciseId: string
 
   if (isReadOnly) return saved ? <p className="text-sm text-muted whitespace-pre-line">{saved}</p> : null;
 
+  function open(how: "typing" | "speaking") {
+    setStartWith(how);
+    setDraft(saved ?? "");
+  }
+
   return (
-    <button
-      type="button"
-      onClick={() => setDraft(saved ?? "")}
-      className="flex items-start gap-1.5 py-1.5 text-sm text-muted text-left hover:text-foreground w-fit"
-    >
-      <MessageSquare size={16} className="shrink-0 mt-0.5" />
-      <span className="whitespace-pre-line break-words min-w-0">{saved ?? t("comment.add")}</span>
-    </button>
+    <div className="flex items-center justify-between gap-2">
+      <button
+        type="button"
+        onClick={() => open("typing")}
+        className="flex items-start gap-1.5 py-1.5 text-sm text-muted text-left hover:text-foreground min-w-0"
+      >
+        <MessageSquare size={16} className="shrink-0 mt-0.5" />
+        <span className="whitespace-pre-line break-words min-w-0">{saved ?? t("comment.add")}</span>
+      </button>
+      {speechSupported() && (
+        <button
+          type="button"
+          onClick={() => open("speaking")}
+          className="flex shrink-0 items-center gap-1.5 rounded-full border border-card-border px-3 min-h-11 text-sm text-muted hover:text-foreground"
+        >
+          <Mic size={16} />
+          {t("voice.start")}
+        </button>
+      )}
+    </div>
   );
 }

@@ -38,14 +38,14 @@ function PrBadge({ set }: { set: TodaySet }) {
 }
 
 export function TodayExerciseCard({
-  exerciseName,
+  title,
   sets,
   onAddSet,
   onEditSet,
   expandedContent,
   footer,
 }: {
-  exerciseName: string;
+  title: React.ReactNode;
   sets: TodaySet[];
   // Omitted in read-only mode (admin viewing another user) — the card then
   // renders with no interactive controls.
@@ -57,8 +57,8 @@ export function TodayExerciseCard({
   const t = useT();
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <p className="font-medium">{exerciseName}</p>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex-1 min-w-0 self-center">{title}</div>
         {onAddSet && (
           <Button variant="secondary" onClick={onAddSet}>
             {t("today.addSet")}

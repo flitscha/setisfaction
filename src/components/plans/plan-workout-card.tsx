@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { SetForm, type SetFormValues } from "@/components/sets/set-form";
 import { ExerciseComment } from "@/components/coach/exercise-comment";
 import { useCoachOverview } from "@/components/coach/use-coach-overview";
+import { ExerciseTitle } from "@/components/exercises/exercise-title";
 import { RestTimer } from "./rest-timer";
 import { SkipDialog } from "./skip-dialog";
 import { useLocale, useT, type TranslationKey } from "@/lib/i18n/context";
@@ -234,9 +235,10 @@ export function PlanWorkoutCard({
 
             return (
               <div key={exercise.id} className="border-t border-card-border pt-3 flex flex-col gap-2">
-                <p className="font-medium">
-                  {translateExerciseName({ name: exercise.exerciseName, userId: exercise.exerciseUserId }, locale)}
-                </p>
+                <ExerciseTitle
+                  name={exercise.exerciseName}
+                  displayName={translateExerciseName({ name: exercise.exerciseName, userId: exercise.exerciseUserId }, locale)}
+                />
 
                 <div className="flex flex-wrap gap-2">
                   {Array.from({ length: exercise.setsCount }, (_, i) => (

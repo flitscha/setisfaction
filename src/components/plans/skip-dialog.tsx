@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { NoteField } from "@/components/coach/note-field";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
-import { Textarea } from "@/components/ui/textarea";
 import { MAX_NOTE_LENGTH, SKIP_REASONS } from "@/lib/coach";
 import { useT } from "@/lib/i18n/context";
 import { trpc } from "@/lib/trpc/client";
@@ -43,17 +43,8 @@ export function SkipDialog({
           skip.mutate({ day, exerciseIds, reason });
         }}
       >
-        <label className="flex flex-col gap-2 text-sm">
-          {t("skip.why")}
-          <Textarea
-            rows={3}
-            className="border border-card-border rounded-lg px-3 py-2 bg-transparent w-full text-sm"
-            maxLength={MAX_NOTE_LENGTH}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder={t("skip.placeholder")}
-          />
-        </label>
+        <p className="text-sm">{t("skip.why")}</p>
+        <NoteField value={reason} onChange={setReason} placeholder={t("skip.placeholder")} label={t("skip.why")} />
         <div className="flex flex-wrap gap-2">
           {SKIP_REASONS.map((key) => (
             <button

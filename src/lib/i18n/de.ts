@@ -392,6 +392,23 @@ export const de: Record<keyof typeof en, string> = {
   "comment.add": "Kommentar",
   "comment.placeholder": "z. B. zu leicht, oder: im Handgelenk gespürt",
 
+  "animation.show": "{name}: Ausführung zeigen",
+  "animation.play": "Animation abspielen",
+  "animation.pause": "Animation anhalten",
+  "animation.start": "Position einnehmen",
+  "animation.down": "Langsam",
+  "animation.up": "Kraftvoll",
+  "animation.hold": "Halten",
+  "animation.release": "Lösen",
+
+  "voice.start": "Einsprechen",
+  "voice.more": "Weiter einsprechen",
+  "voice.stop": "Fertig",
+  "voice.listening": "Ich höre zu …",
+  "voice.blocked": "Das Mikrofon ist für diese Seite nicht erlaubt. Du kannst es in den Browser-Einstellungen freigeben.",
+  "voice.nothing": "Ich habe nichts gehört. Versuch es nochmal.",
+  "voice.unavailable": "Einsprechen klappt in diesem Browser gerade nicht. Nimm das Mikrofon auf deiner Tastatur oder öffne die App in Chrome.",
+
   "steps.setUp": "Schritte automatisch zählen",
   "steps.intro": "Am Android-Handy: kleine Schritt-App installieren, dann verbinden. Danach zählt sie im Hintergrund.",
   "steps.download": "1. App herunterladen",

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronDown, Pencil } from "lucide-react";
 import { useViewAsUser } from "@/components/admin/view-as-context";
 import { CustomBadge } from "@/components/exercises/custom-badge";
+import { ExerciseDemo } from "@/components/exercises/exercise-title";
 import { useT } from "@/lib/i18n/context";
 
 export function ExerciseCard({
@@ -17,6 +18,7 @@ export function ExerciseCard({
     // Already the name to display (translated for a standard exercise, if
     // applicable) — see translateExerciseName in lib/i18n/exercise-names.ts.
     name: string;
+    originalName: string;
     description: string | null;
     tracksReps: boolean;
     tracksTime: boolean;
@@ -58,6 +60,7 @@ export function ExerciseCard({
 
       {expanded && (
         <div className="px-4 pb-3 flex flex-col gap-2 border-t border-card-border pt-3">
+          <ExerciseDemo name={exercise.originalName} />
           {exercise.description && (
             <p className="text-sm text-muted whitespace-pre-wrap">{exercise.description}</p>
           )}

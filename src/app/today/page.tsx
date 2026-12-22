@@ -11,6 +11,7 @@ import { TodayExerciseCard } from "@/components/sets/today-exercise-card";
 import { Modal } from "@/components/ui/modal";
 import { ExerciseComment } from "@/components/coach/exercise-comment";
 import { CoachSection } from "@/components/coach/coach-section";
+import { ExerciseTitle } from "@/components/exercises/exercise-title";
 import { PlanWorkoutCard } from "@/components/plans/plan-workout-card";
 import { useLocale, useT } from "@/lib/i18n/context";
 import { translateExerciseName } from "@/lib/i18n/exercise-names";
@@ -239,7 +240,12 @@ export default function TodayPage() {
           return (
             <TodayExerciseCard
               key={group.exerciseId}
-              exerciseName={translateExerciseName({ name: group.exerciseName, userId: group.exerciseUserId }, locale)}
+              title={
+                <ExerciseTitle
+                  name={group.exerciseName}
+                  displayName={translateExerciseName({ name: group.exerciseName, userId: group.exerciseUserId }, locale)}
+                />
+              }
               sets={group.sets}
               onAddSet={
                 isReadOnly

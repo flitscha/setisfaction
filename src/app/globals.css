@@ -10,6 +10,23 @@
   --accent: #16a34a;
   --accent-foreground: #ffffff;
   --pattern-dot: #00000012;
+  /* Exercise animations: one color per Paint in lib/exercise-animations/rig.ts. */
+  --figure-body: #e2b48c;
+  --figure-far: #c3a58c;
+  --figure-shirt: #3b5b86;
+  --figure-shorts: #16a34a;
+  --figure-shorts-far: #8fd0a7;
+  --figure-shoe: #1f2937;
+  --figure-shoe-far: #94a3b8;
+  --figure-hair: #1e293b;
+  --figure-muscle: #f97316;
+  --figure-metal: #374151;
+  --figure-metal-far: #b3bcc8;
+  --figure-wood: #c98d4b;
+  --figure-pad: #6b7280;
+  --figure-room: #eef1f4;
+  --figure-furniture: #cfd7e0;
+  --figure-shadow: #d3d9e0;
 }
 
 @theme inline {
@@ -34,6 +51,22 @@
     --accent: #22c55e;
     --accent-foreground: #052e16;
     --pattern-dot: #ffffff14;
+    --figure-body: #e9c3a0;
+    --figure-far: #94765c;
+    --figure-shirt: #4f6d94;
+    --figure-shorts: #22a55a;
+    --figure-shorts-far: #17643a;
+    --figure-shoe: #f8fafc;
+    --figure-shoe-far: #9aa5b3;
+    --figure-hair: #3b4656;
+    --figure-muscle: #fb7a3c;
+    --figure-metal: #8791a0;
+    --figure-metal-far: #4b5361;
+    --figure-wood: #d9a66a;
+    --figure-pad: #59616f;
+    --figure-room: #2a2c32;
+    --figure-furniture: #3a3e47;
+    --figure-shadow: #0c0d0f;
   }
 }
 
