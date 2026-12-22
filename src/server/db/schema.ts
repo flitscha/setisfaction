@@ -16,6 +16,11 @@ import {
 import { sql } from "drizzle-orm";
 import type { Muscle, SkipReason } from "../../lib/coach";
 
+// Every table must end in .enableRLS(), with no policies. Supabase exposes the
+// public schema through its Data API to anyone holding the anon key, which
+// ships in our client bundle; RLS without policies shuts that door. The app
+// itself connects as `postgres`, which bypasses RLS, so nothing else changes.
+
 // One row per auth user, created on registration. Holds app-level flags that
 // don't belong in Supabase Auth itself (admin status), plus the username.
 //
@@ -53,7 +58,7 @@ export const profiles = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("profiles_lower_username_idx").on(sql`lower(${table.username})`)],
-);
+).enableRLS();
 
 export const exercises = pgTable(
   "exercises",
@@ -93,7 +98,7 @@ export const exercises = pgTable(
     index("exercises_user_id_name_idx").on(table.userId, table.name),
     index("exercises_forked_from_id_idx").on(table.forkedFromId),
   ],
-);
+).enableRLS();
 
 // Which fields earn a set the PR star, per user per exercise — per user
 // because a standard exercise's id is shared, like its group membership. No
@@ -110,7 +115,7 @@ export const exercisePrSettings = pgTable(
     prFields: jsonb("pr_fields").$type<("reps" | "time" | "weight" | "volume")[]>().notNull(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.exerciseId] })],
-);
+).enableRLS();
 
 // A user-defined grouping (e.g. "Push", "Legs") that exercises can optionally belong to,
 // many-to-many, purely for organizing/filtering and aggregate stats — not a real hierarchy.
@@ -123,7 +128,7 @@ export const exerciseGroups = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("exercise_groups_user_id_lower_name_idx").on(table.userId, sql`lower(${table.name})`)],
-);
+).enableRLS();
 
 export const exerciseGroupMembers = pgTable(
   "exercise_group_members",
@@ -139,7 +144,7 @@ export const exerciseGroupMembers = pgTable(
     primaryKey({ columns: [table.exerciseId, table.groupId] }),
     index("exercise_group_members_group_id_idx").on(table.groupId),
   ],
-);
+).enableRLS();
 
 // A pending friend request from one user to another. Deleted once accepted
 // (replaced by a `friendships` row) or declined/cancelled.
@@ -155,7 +160,7 @@ export const friendRequests = pgTable(
     uniqueIndex("friend_requests_from_to_idx").on(table.fromUserId, table.toUserId),
     index("friend_requests_to_user_id_idx").on(table.toUserId),
   ],
-);
+).enableRLS();
 
 // An accepted friendship. Always stored with userIdA < userIdB (by plain
 // string comparison, enforced in application code, not a DB constraint) so a
@@ -171,7 +176,7 @@ export const friendships = pgTable(
     primaryKey({ columns: [table.userIdA, table.userIdB] }),
     index("friendships_user_id_b_idx").on(table.userIdB),
   ],
-);
+).enableRLS();
 
 // A global chat visible to every registered user. Only the most recent 100
 // rows are kept — see chat.send in community's chat router — so this never
@@ -185,7 +190,7 @@ export const chatMessages = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("chat_messages_created_at_idx").on(table.createdAt)],
-);
+).enableRLS();
 
 // A reusable workout template (e.g. "Pull Day") — the exercises/sets/targets
 // to do, not tied to any specific calendar date. Called "workout" rather
@@ -201,7 +206,7 @@ export const workouts = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("workouts_user_id_lower_name_idx").on(table.userId, sql`lower(${table.name})`)],
-);
+).enableRLS();
 
 // One exercise slot within a workout. Each target field, when set at all, is
 // an array with one entry per set (length === setsCount) rather than a single
@@ -232,7 +237,7 @@ export const workoutExercises = pgTable(
     restSeconds: integer("rest_seconds"),
   },
   (table) => [index("workout_exercises_workout_id_idx").on(table.workoutId)],
-);
+).enableRLS();
 
 // A named weekly schedule of workouts. A user can have several (e.g. a
 // "deload" week alongside their normal one) but at most one active at a
@@ -250,7 +255,7 @@ export const trainingPlans = pgTable(
     uniqueIndex("training_plans_user_id_lower_name_idx").on(table.userId, sql`lower(${table.name})`),
     uniqueIndex("training_plans_one_active_per_user_idx").on(table.userId).where(sql`${table.isActive}`),
   ],
-);
+).enableRLS();
 
 // Which workout (if any) falls on which weekday of a plan — a weekday with
 // no row here is a rest day. weekday matches JS's Date#getDay() (0 = Sunday
@@ -267,7 +272,7 @@ export const trainingPlanWorkouts = pgTable(
       .references(() => workouts.id, { onDelete: "cascade" }),
   },
   (table) => [primaryKey({ columns: [table.trainingPlanId, table.weekday] })],
-);
+).enableRLS();
 
 export const sets = pgTable(
   "sets",
@@ -288,7 +293,7 @@ export const sets = pgTable(
     index("sets_user_id_performed_at_idx").on(table.userId, table.performedAt),
     index("sets_user_id_exercise_id_performed_at_idx").on(table.userId, table.exerciseId, table.performedAt),
   ],
-);
+).enableRLS();
 
 // One row per user per local calendar day (the client supplies the date,
 // since the server doesn't know its timezone). Every value is optional.
