@@ -6,7 +6,7 @@ PKG=app.setisfaction.steps
 
 screen() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-  adb shell cat /sdcard/ui.xml 2>/dev/null | grep -oE '(text|bounds)="[^"]*"' | paste -sd' ' || true
+  adb shell cat /sdcard/ui.xml 2>/dev/null | tr '\n' ' ' | grep -oE '(text|bounds)="[^"]*"' | paste -sd' ' || true
 }
 
 wait_for() {
