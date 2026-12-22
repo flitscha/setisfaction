@@ -2,7 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, count, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { exercises, sets, trainingPlanWorkouts, trainingPlans, workoutExercises, workouts } from "@/server/db/schema";
+import { exercises, planSkips, sets, trainingPlanWorkouts, trainingPlans, workoutExercises, workouts } from "@/server/db/schema";
 import { readProcedure, router, writeProcedure } from "../trpc";
 
 const UNIQUE_VIOLATION = "23505";
@@ -41,7 +41,17 @@ function onlyScheduledDays(schedule: z.infer<typeof scheduleEntry>[]) {
 // logged set for that exercise that day, whether it came from checking off
 // this workout or from the normal "New set" flow, so the two never
 // disagree about what's already done.
-async function loadWorkoutProgress(workoutId: string, userId: string, dayStart: Date, dayEnd: Date) {
+//
+// An exercise deliberately skipped for `dayKey` (coach feature, see
+// coach.skipExercises) counts as settled, so it neither keeps the workout
+// open nor brings it back tomorrow as a catch-up.
+async function loadWorkoutProgress(
+  workoutId: string,
+  userId: string,
+  dayStart: Date,
+  dayEnd: Date,
+  dayKey: string | undefined,
+) {
   const exerciseRows = await db
     .select({
       id: workoutExercises.id,
@@ -64,7 +74,7 @@ async function loadWorkoutProgress(workoutId: string, userId: string, dayStart: 
 
   if (exerciseRows.length === 0) return null;
 
-  const loggedCounts = await db
+  const loggedCountsQuery = db
     .select({ exerciseId: sets.exerciseId, loggedCount: count() })
     .from(sets)
     .where(
@@ -79,10 +89,22 @@ async function loadWorkoutProgress(workoutId: string, userId: string, dayStart: 
       ),
     )
     .groupBy(sets.exerciseId);
+  const skipsQuery = dayKey
+    ? db
+        .select({ exerciseId: planSkips.exerciseId, reason: planSkips.reason })
+        .from(planSkips)
+        .where(and(eq(planSkips.userId, userId), eq(planSkips.day, dayKey)))
+    : [];
+  const [loggedCounts, skips] = await Promise.all([loggedCountsQuery, skipsQuery]);
+  const skipReasonByExercise = new Map(skips.map((s) => [s.exerciseId, s.reason]));
   const loggedByExercise = new Map(loggedCounts.map((r) => [r.exerciseId, r.loggedCount]));
 
-  const exercisesWithProgress = exerciseRows.map((e) => ({ ...e, loggedCount: loggedByExercise.get(e.exerciseId) ?? 0 }));
-  const isComplete = exercisesWithProgress.every((e) => e.loggedCount >= e.setsCount);
+  const exercisesWithProgress = exerciseRows.map((e) => ({
+    ...e,
+    loggedCount: loggedByExercise.get(e.exerciseId) ?? 0,
+    skipReason: skipReasonByExercise.get(e.exerciseId) ?? null,
+  }));
+  const isComplete = exercisesWithProgress.every((e) => e.loggedCount >= e.setsCount || e.skipReason !== null);
   return { exercises: exercisesWithProgress, isComplete };
 }
 
@@ -241,6 +263,10 @@ export const trainingPlanRouter = router({
         todayEnd: z.date(),
         yesterdayStart: z.date(),
         yesterdayEnd: z.date(),
+        // Local calendar dates, for looking up skipped exercises. Optional so
+        // a client still running the previous version keeps working.
+        todayKey: z.iso.date().optional(),
+        yesterdayKey: z.iso.date().optional(),
       }),
     )
     .query(async ({ ctx, input }) => {
@@ -263,13 +289,14 @@ export const trainingPlanRouter = router({
       const yesterdayWorkoutId = scheduleRows.find((r) => r.weekday === input.yesterdayWeekday)?.workoutId ?? null;
 
       async function workoutCard(workoutId: string, dayStart: Date, dayEnd: Date, isCatchUp: boolean) {
+        const dayKey = isCatchUp ? input.yesterdayKey : input.todayKey;
         // Both only need workoutId, known upfront — run together.
         const [progress, [workout]] = await Promise.all([
-          loadWorkoutProgress(workoutId, ctx.viewUserId, dayStart, dayEnd),
+          loadWorkoutProgress(workoutId, ctx.viewUserId, dayStart, dayEnd, dayKey),
           db.select({ name: workouts.name }).from(workouts).where(eq(workouts.id, workoutId)),
         ]);
         if (!progress) return null;
-        return { workoutId, workoutName: workout?.name ?? "Workout", isCatchUp, ...progress };
+        return { workoutId, workoutName: workout?.name ?? "Workout", isCatchUp, dayKey, ...progress };
       }
 
       if (yesterdayWorkoutId) {

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { db } from "@/server/db";
 import { resolveUsernames } from "@/server/db/usernames";
-import { exerciseGroups, exercisePrSettings, exercises, profiles, sets } from "@/server/db/schema";
+import { coachReviews, dailyCheckins, planSkips, exerciseGroups, exercisePrSettings, exercises, profiles, sets } from "@/server/db/schema";
 import { adminProcedure, protectedProcedure, router } from "../trpc";
 
 // Supabase Auth's users live in the auth schema, not one Drizzle manages
@@ -82,6 +82,9 @@ export const adminRouter = router({
       // Cascades exercise_group_members via its FK.
       await tx.delete(exercises).where(eq(exercises.userId, input.userId));
       await tx.delete(exerciseGroups).where(eq(exerciseGroups.userId, input.userId));
+      await tx.delete(dailyCheckins).where(eq(dailyCheckins.userId, input.userId));
+      await tx.delete(planSkips).where(eq(planSkips.userId, input.userId));
+      await tx.delete(coachReviews).where(eq(coachReviews.userId, input.userId));
       await tx.delete(profiles).where(eq(profiles.userId, input.userId));
     });
 

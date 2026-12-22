@@ -4,11 +4,12 @@ import { useMemo, useState } from "react";
 import { Plus } from "lucide-react";
 import { trpc } from "@/lib/trpc/client";
 import { useViewAsUser } from "@/components/admin/view-as-context";
-import { getLocalDayRange, useNow } from "@/lib/date";
+import { getLocalDayRange, toLocalDateKey, useNow } from "@/lib/date";
 import { ExercisePicker, type PickableExercise } from "@/components/sets/exercise-picker";
 import { SetForm, type SetFormValues } from "@/components/sets/set-form";
 import { TodayExerciseCard } from "@/components/sets/today-exercise-card";
 import { Modal } from "@/components/ui/modal";
+import { CoachSection } from "@/components/coach/coach-section";
 import { PlanWorkoutCard } from "@/components/plans/plan-workout-card";
 import { useLocale, useT } from "@/lib/i18n/context";
 import { translateExerciseName } from "@/lib/i18n/exercise-names";
@@ -38,6 +39,8 @@ export default function TodayPage() {
     todayEnd: end,
     yesterdayStart,
     yesterdayEnd,
+    todayKey: toLocalDateKey(start),
+    yesterdayKey: toLocalDateKey(yesterdayStart),
   };
   const { data: planWorkout } = trpc.trainingPlan.todayWorkout.useQuery(planWorkoutInput);
 
@@ -175,6 +178,8 @@ export default function TodayPage() {
   return (
     <main className="flex-1 p-4 pb-24 max-w-md mx-auto w-full flex flex-col gap-4">
       <h1 className="text-xl font-semibold px-1">{t("today.title")}</h1>
+
+      <CoachSection now={now} isReadOnly={isReadOnly} />
 
       {planWorkout && (
         <PlanWorkoutCard

@@ -1,6 +1,7 @@
 import {
   type AnyPgColumn,
   boolean,
+  date,
   index,
   integer,
   jsonb,
@@ -13,6 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+import type { Muscle, SkipReason } from "../../lib/coach";
 
 // One row per auth user, created on registration. Holds app-level flags that
 // don't belong in Supabase Auth itself (admin status), plus the username.
@@ -44,6 +46,10 @@ export const profiles = pgTable(
     // always have.
     wantsCalisthenics: boolean("wants_calisthenics").notNull().default(true),
     wantsGym: boolean("wants_gym").notNull().default(false),
+    // Opts an account into the experimental coach features (daily check-in,
+    // step tracking, skip reasons, weekly review — see CLAUDE.md's "Coach").
+    // No UI on purpose; switched per account with scripts/coach.mjs.
+    coachEnabled: boolean("coach_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("profiles_lower_username_idx").on(sql`lower(${table.username})`)],
@@ -283,3 +289,52 @@ export const sets = pgTable(
     index("sets_user_id_exercise_id_performed_at_idx").on(table.userId, table.exerciseId, table.performedAt),
   ],
 );
+
+// One row per user per local calendar day (the client supplies the date,
+// since the server doesn't know its timezone). Every value is optional.
+// soreness: null = not answered, {} = explicitly "not sore", otherwise
+// muscle -> 1..3 (see lib/coach.ts).
+export const dailyCheckins = pgTable(
+  "daily_checkins",
+  {
+    userId: uuid("user_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    soreness: jsonb("soreness").$type<Partial<Record<Muscle, number>>>(),
+    steps: integer("steps"),
+    bodyWeightKg: numeric("body_weight_kg", { precision: 5, scale: 2, mode: "number" }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.day] })],
+).enableRLS();
+
+// Why a planned exercise was left out on a given day. `day` is the day the
+// workout was scheduled for, so a skipped catch-up counts toward yesterday.
+export const planSkips = pgTable(
+  "plan_skips",
+  {
+    userId: uuid("user_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    reason: text("reason").$type<SkipReason>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.day, table.exerciseId] })],
+).enableRLS();
+
+// Written by scripts/coach.mjs (the weekly analysis that runs outside the
+// app), only ever read by the app. `plan` is a snapshot of what was applied,
+// so an earlier week's plan can be restored.
+export const coachReviews = pgTable(
+  "coach_reviews",
+  {
+    userId: uuid("user_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    summary: text("summary").notNull(),
+    stepGoal: integer("step_goal").notNull(),
+    plan: jsonb("plan").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.day] })],
+).enableRLS();

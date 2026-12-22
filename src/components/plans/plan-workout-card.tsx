@@ -8,7 +8,9 @@ import { trpc } from "@/lib/trpc/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SetForm, type SetFormValues } from "@/components/sets/set-form";
+import { useCoachOverview } from "@/components/coach/use-coach-overview";
 import { RestTimer } from "./rest-timer";
+import { SkipDialog } from "./skip-dialog";
 import { useLocale, useT, type TranslationKey } from "@/lib/i18n/context";
 import { translateExerciseName } from "@/lib/i18n/exercise-names";
 
@@ -95,6 +97,13 @@ export function PlanWorkoutCard({
   const { locale } = useLocale();
   const utils = trpc.useUtils();
   const [expandedExerciseId, setExpandedExerciseId] = useState<string | null>(null);
+  const canSkip = useCoachOverview().data != null && !isReadOnly && workout.dayKey !== undefined;
+  // The exercises the skip dialog is currently asking about; null = closed.
+  const [skipping, setSkipping] = useState<PlanExercise[] | null>(null);
+  const open = workout.exercises.filter((e) => e.loggedCount < e.setsCount && !e.skipReason);
+  const unskip = trpc.coach.unskipExercise.useMutation({
+    onSettled: () => utils.trainingPlan.todayWorkout.invalidate(),
+  });
   const [pendingExerciseId, setPendingExerciseId] = useState<string | null>(null);
   const [rest, setRest] = useState<{ exerciseName: string; seconds: number; setNumber: number; setsCount: number } | null>(
     null,
@@ -121,7 +130,7 @@ export function PlanWorkoutCard({
         const exercises = old.exercises.map((e) =>
           e.exerciseId === input.exerciseId ? { ...e, loggedCount: Math.min(e.setsCount, e.loggedCount + 1) } : e,
         );
-        return { ...old, exercises, isComplete: exercises.every((e) => e.loggedCount >= e.setsCount) };
+        return { ...old, exercises, isComplete: exercises.every((e) => e.loggedCount >= e.setsCount || !!e.skipReason) };
       });
 
       if (exercise) {
@@ -238,12 +247,39 @@ export function PlanWorkoutCard({
                   <p className="text-sm text-accent flex items-center gap-1">
                     <Check size={14} /> {t("planCard.allSetsDone")}
                   </p>
+                ) : exercise.skipReason ? (
+                  <div className="flex items-center justify-between gap-2 text-sm text-muted">
+                    <span>{t("skip.skipped", { reason: t(`skip.reason.${exercise.skipReason}`) })}</span>
+                    {canSkip && (
+                      <Button
+                        variant="ghost"
+                        disabled={unskip.isPending}
+                        onClick={() => unskip.mutate({ day: workout.dayKey!, exerciseId: exercise.exerciseId })}
+                      >
+                        {t("skip.undo")}
+                      </Button>
+                    )}
+                  </div>
                 ) : (
                   !isReadOnly &&
                   !isExpanded && (
-                    <Button variant="secondary" onClick={() => handleLogNext(exercise)} disabled={isPending}>
-                      {isPending ? t("planCard.logging") : t("planCard.logSet", { n: nextSlot + 1, total: exercise.setsCount })}
-                    </Button>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => handleLogNext(exercise)}
+                        disabled={isPending}
+                      >
+                        {isPending
+                          ? t("planCard.logging")
+                          : t("planCard.logSet", { n: nextSlot + 1, total: exercise.setsCount })}
+                      </Button>
+                      {canSkip && (
+                        <Button variant="ghost" onClick={() => setSkipping([exercise])} disabled={isPending}>
+                          {t("skip.skip")}
+                        </Button>
+                      )}
+                    </div>
                   )
                 )}
 
@@ -261,7 +297,26 @@ export function PlanWorkoutCard({
             );
           })}
         </div>
+
+        {canSkip && open.length > 1 && (
+          <Button variant="ghost" onClick={() => setSkipping(open)}>
+            {t("skip.skipRest")}
+          </Button>
+        )}
       </Card>
+
+      {skipping && workout.dayKey && (
+        <SkipDialog
+          day={workout.dayKey}
+          exerciseIds={skipping.map((e) => e.exerciseId)}
+          title={
+            skipping.length === 1
+              ? translateExerciseName({ name: skipping[0].exerciseName, userId: skipping[0].exerciseUserId }, locale)
+              : t("skip.skipRest")
+          }
+          onClose={() => setSkipping(null)}
+        />
+      )}
 
       {rest && (
         <RestTimer
