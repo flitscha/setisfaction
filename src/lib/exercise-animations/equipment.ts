@@ -177,3 +177,27 @@ export function diamondInset(x: number, y: number): Shape[] {
   ];
   return [{ d: circle([x, y - 1], 15), paint: "room" }, ...hand(-1), ...hand(1)];
 }
+
+// Chin-up grip as you see it yourself: fingers over the bar, palms toward you.
+export function underhandInset(x: number, y: number): Shape[] {
+  const hand = (side: 1 | -1): Shape[] => {
+    const at = x + side * 6;
+    return [
+      { d: tube([[at + side * 1.5, y + 10.5], [at, y + 3]], [2, 2.6]), paint: "body" },
+      { d: ellipse([at, y + 1.8], 3.9, 3.6, 0), paint: "body" },
+      ...[-2.7, -0.9, 0.9, 2.7].map((dx): Shape => line([at + dx, y - 3], [at + dx, y + 0.6], 0.75, "far")),
+      line([at + side * 3.4, y + 2.5], [at + side * 5, y - 1.2], 1, "body"),
+    ];
+  };
+  return [{ d: circle([x, y], 15), paint: "room" }, line([x - 13, y - 1.4], [x + 13, y - 1.4], 1.6, "metal"), ...hand(-1), ...hand(1)];
+}
+
+// One dip bar turned crosswise to the body, running slightly into the picture.
+export function crosswiseBar(x: number): Scene {
+  const near: Point = [x - 5, DIP_BAR + 3.8];
+  const far: Point = [x + 11, DIP_BAR - 8.3];
+  return {
+    behind: [line(far, [far[0], FLOOR - 9], 1.7, "metal-far"), line([far[0] - 8, FLOOR - 9], [far[0] + 8, FLOOR - 9], 1.7, "metal-far")],
+    front: [line(near, [near[0], FLOOR - 1.5], 1.7, "metal"), line([near[0] - 9, FLOOR - 1.5], [near[0] + 9, FLOOR - 1.5], 1.7, "metal"), line(near, far, 1.7, "metal")],
+  };
+}

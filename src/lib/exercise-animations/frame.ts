@@ -3,7 +3,7 @@ import type { Phase } from "./moves";
 import { FLOOR, drawFigure, ellipse, type Shape } from "./rig";
 
 // One picture, back to front. The number and order of shapes is the same for
-// every `t` of an exercise, so a running animation only swaps path data.
+// every `t` of an exercise.
 export function drawFrame(animation: ExerciseAnimation, t: number, sway: number): Shape[] {
   const figure = drawFigure(animation.pose(t, sway), animation.muscles);
   const [x, , width] = animation.view ?? DEFAULT_VIEW;

@@ -5,6 +5,7 @@ import {
   SEAT,
   armPad,
   chair,
+  crosswiseBar,
   diamondInset,
   dipBars,
   heldParallette,
@@ -14,6 +15,7 @@ import {
   powerTower,
   sofa,
   straddleInset,
+  underhandInset,
   wall,
   type Scene,
 } from "./equipment";
@@ -317,7 +319,7 @@ const animations: Record<string, ExerciseAnimation> = {
     still: 0.9,
   },
   "Australian Pull-Ups (Dip Bars)": { muscles: ["back", "biceps", "shoulders"], pose: row([99, DIP_BAR]), scene: dipBars(72, 128), steps: liftFirst, still: 0.75, view: LOW_VIEW },
-  "Bicep Rows (Dip Bars)": { muscles: ["biceps", "back"], pose: row([99, DIP_BAR]), scene: dipBars(72, 128), steps: liftFirst, still: 0.75, view: LOW_VIEW },
+  "Bicep Rows (Dip Bars)": { muscles: ["biceps", "back"], pose: row([99, DIP_BAR]), scene: both(crosswiseBar(99), { front: underhandInset(146, 53) }), steps: liftFirst, still: 0.75, view: LOW_VIEW },
   "Pull-Ups": { muscles: ["back", "biceps"], pose: pullUp, scene: tower, steps: liftFirst, still: 0.7 },
   "Chin-Ups": { muscles: ["biceps", "back"], pose: pullUp, scene: tower, steps: liftFirst, still: 0.8 },
   "Muscle Up": {

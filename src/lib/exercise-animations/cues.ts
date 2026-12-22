@@ -19,7 +19,7 @@ const cues: Record<string, string> = {
   "Seated Alternating Leg Raises (L-Sit Prep)": "Aufrecht sitzen, Hände neben der Hüfte. Abwechselnd ein gestrecktes Bein anheben, ohne nach hinten zu lehnen.",
   Dips: "Aus dem Stütz absenken, bis die Oberarme etwa waagrecht sind, dann hochdrücken. Schultern nicht zu den Ohren ziehen.",
   "Australian Pull-Ups (Dip Bars)": "Unter den Barren hängen, Fersen am Boden, Körper gerade. Brust zur Stange ziehen, Schulterblätter zusammen.",
-  "Bicep Rows (Dip Bars)": "Wie Australian Pull-Ups, aber im Untergriff: Handflächen zeigen zu dir. Körper gerade lassen.",
+  "Bicep Rows (Dip Bars)": "Der Barren steht quer über dir. Im Untergriff wie bei Chin-Ups greifen: Handflächen zeigen zu dir. Brust zur Stange ziehen, Körper gerade lassen.",
   "Pull-Ups": "Obergriff: Handflächen zeigen von dir weg. Aus dem gestreckten Hang hochziehen, bis das Kinn über der Stange ist.",
   "Chin-Ups": "Untergriff: Handflächen zeigen zu dir. Hochziehen, bis das Kinn über der Stange ist, dann langsam ablassen.",
   "Muscle Up": "Kräftig hochziehen, die Brust über die Stange bringen und oben in den Stütz drücken.",
