@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Setisfaction Steps</string>
+    <string name="sync_now">Sync now</string>
+    <string name="allow">Allow step counting</string>
+    <string name="pair_question">Send your step count to the Setisfaction account you just tapped \"Connect\" in?</string>
+    <string name="connect">Connect</string>
+    <string name="cancel">Cancel</string>
+    <string name="not_paired">Not connected yet.\n\nOpen Setisfaction → Today → Daily check-in → \"Count steps automatically\" and tap \"Connect\" there.</string>
+    <string name="no_permission">The app needs the \"Physical activity\" permission to count steps.</string>
+    <string name="no_play_services">Google Play services is missing or too old. Please update it.</string>
+    <string name="syncing">Syncing…</string>
+    <string name="synced">Connected ✓\n\nToday: %1$d steps\nLast sync: %2$s\n\nCounting runs by itself, you can close this app.</string>
+    <string name="unauthorized">The connection is no longer valid. Please connect again in Setisfaction.</string>
+    <string name="failed">Couldn\'t sync: %1$s\n\nIt will try again by itself.</string>
+</resources>

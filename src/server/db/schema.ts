@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
-import type { Muscle, SkipReason } from "../../lib/coach";
+import type { Muscle } from "../../lib/coach";
 
 // Every table must end in .enableRLS(), with no policies. Supabase exposes the
 // public schema through its Data API to anyone holding the anon key, which
@@ -306,7 +306,6 @@ export const dailyCheckins = pgTable(
     day: date("day", { mode: "string" }).notNull(),
     soreness: jsonb("soreness").$type<Partial<Record<Muscle, number>>>(),
     steps: integer("steps"),
-    bodyWeightKg: numeric("body_weight_kg", { precision: 5, scale: 2, mode: "number" }),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.day] })],
@@ -322,10 +321,40 @@ export const planSkips = pgTable(
     exerciseId: uuid("exercise_id")
       .notNull()
       .references(() => exercises.id, { onDelete: "cascade" }),
-    reason: text("reason").$type<SkipReason>().notNull(),
+    // Free text: read by the weekly analysis, not grouped or counted.
+    reason: text("reason").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [primaryKey({ columns: [table.userId, table.day, table.exerciseId] })],
+).enableRLS();
+
+// A free-text remark about an exercise on one day ("elbow felt off", "too
+// easy"), whether or not it was part of the plan.
+export const exerciseComments = pgTable(
+  "exercise_comments",
+  {
+    userId: uuid("user_id").notNull(),
+    day: date("day", { mode: "string" }).notNull(),
+    exerciseId: uuid("exercise_id")
+      .notNull()
+      .references(() => exercises.id, { onDelete: "cascade" }),
+    body: text("body").notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.day, table.exerciseId] })],
+).enableRLS();
+
+// The phone running the step counter app (android/), one per user. Holds only
+// a hash of its token, which can do nothing except report steps.
+export const stepDevices = pgTable(
+  "step_devices",
+  {
+    userId: uuid("user_id").primaryKey(),
+    tokenHash: text("token_hash").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("step_devices_token_hash_idx").on(table.tokenHash)],
 ).enableRLS();
 
 // Written by scripts/coach.mjs (the weekly analysis that runs outside the

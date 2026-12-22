@@ -1,0 +1,35 @@
+plugins {
+    id "com.android.application" version "8.7.3"
+}
+
+android {
+    namespace "app.setisfaction.steps"
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "app.setisfaction.steps"
+        minSdk 26
+        targetSdk 34
+        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as int)
+        versionName "1.${versionCode}"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // The build machine's throwaway debug key, so no signing key has to
+            // be kept anywhere. The price: a new version can't be installed
+            // over an old one, it has to be uninstalled first.
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "com.google.android.gms:play-services-fitness:21.3.0"
+}

@@ -43,6 +43,7 @@ export function TodayExerciseCard({
   onAddSet,
   onEditSet,
   expandedContent,
+  footer,
 }: {
   exerciseName: string;
   sets: TodaySet[];
@@ -51,6 +52,7 @@ export function TodayExerciseCard({
   onAddSet?: () => void;
   onEditSet?: (setId: string) => void;
   expandedContent?: React.ReactNode;
+  footer?: React.ReactNode;
 }) {
   const t = useT();
   return (
@@ -90,6 +92,7 @@ export function TodayExerciseCard({
       )}
 
       {expandedContent}
+      {footer}
     </Card>
   );
 }

@@ -6,7 +6,8 @@
 //   node scripts/coach.mjs apply <username> <plan.json> [--dry-run]
 //   node scripts/coach.mjs enable <username> [true|false]
 //
-// See docs/coach.md for the plan format and the coaching rules.
+// The plan format is planSchema below. The coaching rules and personal goals
+// are in coach.local.md, which is deliberately not in the (public) repository.
 import { readFileSync } from "node:fs";
 import { config } from "dotenv";
 import postgres from "postgres";
@@ -134,11 +135,15 @@ async function report() {
       from sets s join exercises e on e.id = s.exercise_id where s.user_id = ${userId}
       group by e.name order by e.name`;
     const checkins = await tx`
-      select day::text, soreness, steps, body_weight_kg::float as "bodyWeightKg" from daily_checkins
+      select day::text, soreness, steps from daily_checkins
       where user_id = ${userId} and day > current_date - ${REPORT_WEEKS * 7}::int order by day`;
     const skips = await tx`
       select p.day::text, e.name as exercise, p.reason from plan_skips p join exercises e on e.id = p.exercise_id
       where p.user_id = ${userId} and p.day > current_date - ${REPORT_WEEKS * 7}::int order by p.day`;
+    const comments = await tx`
+      select c.day::text, e.name as exercise, c.body as comment from exercise_comments c
+      join exercises e on e.id = c.exercise_id
+      where c.user_id = ${userId} and c.day > current_date - ${REPORT_WEEKS * 7}::int order by c.day`;
     const reviews = await tx`
       select day::text, summary, step_goal as "stepGoal", plan from coach_reviews
       where user_id = ${userId} order by day desc limit 4`;
@@ -148,7 +153,7 @@ async function report() {
       category: e.category,
       tracks: ["reps", "time", "weight"].filter((field) => e[`tracks_${field}`]),
     }));
-    return { generatedAt: new Date(), activePlan: await currentPlan(tx, userId), reviews, checkins, skips, bests, sets, catalog };
+    return { generatedAt: new Date(), activePlan: await currentPlan(tx, userId), reviews, checkins, skips, comments, bests, sets, catalog };
   });
 
   // One entry per line: compact, but still readable in a terminal.

@@ -95,13 +95,14 @@ All routes are session-protected via the Next.js proxy (`src/proxy.ts`, the Next
 
 ## Coach (experimental, per account)
 
-Daily check-in (steps, body weight, soreness), skip reasons on the plan card, and a weekly review with an automatically adjusted plan. Only for accounts with `profiles.coach_enabled` (currently `felix29`; switched with `node scripts/coach.mjs enable <username> [true|false]`, no UI).
+Daily check-in (steps, soreness), free-text skip reasons and exercise comments, and a weekly review with an automatically adjusted plan. Only for accounts with `profiles.coach_enabled` (currently `felix29`; switched with `node scripts/coach.mjs enable <username> [true|false]`, no UI).
 
 - `coach.overview` returns null for every other account, and the UI renders nothing on null; the mutations check the flag themselves (`coachWriteProcedure`).
 - `daily_checkins` and `plan_skips` are keyed by the client's local date, since the server doesn't know the timezone. A skipped exercise counts as settled in `loadWorkoutProgress`, so it doesn't return as a catch-up the next day.
-- Steps are typed in: a PWA can't read the phone's pedometer or count in the background.
+- Steps come from a small Android companion app (`android/`), since a PWA can't read the phone's pedometer. It reads the step history Google Play services records (Local Recording API, no Google account) and posts the last seven days hourly to `/api/steps`, authenticated by a token created in the check-in and stored only as a hash (`step_devices`). A day's count is never lowered, and typing steps in by hand still works.
+- `.github/workflows/steps-app.yml` builds the app, smoke-tests it on an emulator, and publishes the APK to the `steps-app` release. It's signed with the build machine's throwaway key, so a new version has to be installed after uninstalling the old one (and connected again).
 - Rest between sets isn't stored; it's derived from `sets.performed_at` (`medianRestSeconds` in `src/lib/coach.ts`).
-- The analysis runs outside the app as a scheduled Claude task that only uses `scripts/coach.mjs`; `docs/coach.md` has the rules and plan format. It owns the plan "Coach-Plan" and workouts prefixed "Coach: " and overwrites manual edits to those.
+- The analysis runs outside the app as a scheduled Claude task that only uses `scripts/coach.mjs`; `coach.local.md` has the rules and personal goals (git-ignored, because this repository is public: never commit personal training details). It owns the plan "Coach-Plan" and workouts prefixed "Coach: " and overwrites manual edits to those.
 
 ## Internationalization
 

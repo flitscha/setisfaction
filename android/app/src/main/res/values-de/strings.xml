@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Setisfaction Schritte</string>
+    <string name="sync_now">Jetzt synchronisieren</string>
+    <string name="allow">Schrittzählung erlauben</string>
+    <string name="pair_question">Deine Schritte an das Setisfaction-Konto senden, in dem du gerade auf „Verbinden“ getippt hast?</string>
+    <string name="connect">Verbinden</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="not_paired">Noch nicht verbunden.\n\nÖffne Setisfaction → Heute → Tages-Check-in → „Schritte automatisch zählen“ und tippe dort auf „Verbinden“.</string>
+    <string name="no_permission">Zum Zählen braucht die App die Berechtigung „Körperliche Aktivität“.</string>
+    <string name="no_play_services">Die Google Play-Dienste fehlen oder sind zu alt. Bitte aktualisiere sie.</string>
+    <string name="syncing">Wird synchronisiert…</string>
+    <string name="synced">Verbunden ✓\n\nHeute: %1$d Schritte\nZuletzt gesendet: %2$s\n\nDas Zählen läuft von selbst, du kannst die App schließen.</string>
+    <string name="unauthorized">Die Verbindung gilt nicht mehr. Bitte verbinde dich in Setisfaction neu.</string>
+    <string name="failed">Synchronisieren fehlgeschlagen: %1$s\n\nEs wird von selbst erneut versucht.</string>
+</resources>

@@ -34,6 +34,9 @@ yarn-error.log*
 .env*
 !.env.example
 
+# personal notes (this repository is public)
+*.local.md
+
 # vercel
 .vercel
 

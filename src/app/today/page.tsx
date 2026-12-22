@@ -9,6 +9,7 @@ import { ExercisePicker, type PickableExercise } from "@/components/sets/exercis
 import { SetForm, type SetFormValues } from "@/components/sets/set-form";
 import { TodayExerciseCard } from "@/components/sets/today-exercise-card";
 import { Modal } from "@/components/ui/modal";
+import { ExerciseComment } from "@/components/coach/exercise-comment";
 import { CoachSection } from "@/components/coach/coach-section";
 import { PlanWorkoutCard } from "@/components/plans/plan-workout-card";
 import { useLocale, useT } from "@/lib/i18n/context";
@@ -272,6 +273,12 @@ export default function TodayPage() {
                     }
               }
               expandedContent={expandedContent}
+              footer={
+                // A planned exercise already has its comment in the plan card.
+                planWorkout?.exercises.some((e) => e.exerciseId === group.exerciseId) ? null : (
+                  <ExerciseComment exerciseId={group.exerciseId} isReadOnly={isReadOnly} />
+                )
+              }
             />
           );
         })}

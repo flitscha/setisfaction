@@ -1,0 +1,55 @@
+name: Steps app
+
+on:
+  push:
+    branches: [main]
+    paths: ["android/**", ".github/workflows/steps-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          if ! gradle -p android assembleRelease lintVitalRelease --console=plain 2>&1 | tee build.log; then
+            grep -E "error:|^e: |What went wrong|Could not|> " build.log | head -10 | sed 's/^/::error::/'
+            exit 1
+          fi
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          script: bash android/smoke-test.sh
+
+      # A fixed tag, so the download link in the web app never changes.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk setisfaction-steps.apk
+          gh release view steps-app >/dev/null 2>&1 || gh release create steps-app --title "Step counter app" --notes "Companion app that sends your phone's step count to Setisfaction."
+          gh release upload steps-app setisfaction-steps.apk --clobber

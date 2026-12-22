@@ -13,8 +13,9 @@ export const MUSCLES = [
 ] as const;
 export type Muscle = (typeof MUSCLES)[number];
 
-export const SKIP_REASONS = ["sore", "pain", "tired", "no_time", "no_motivation", "no_equipment", "other"] as const;
-export type SkipReason = (typeof SKIP_REASONS)[number];
+// Suggestions that fill in the free-text reason with one tap.
+export const SKIP_REASONS = ["sore", "pain", "tired", "no_time", "no_motivation", "no_equipment"] as const;
+export const MAX_NOTE_LENGTH = 500;
 
 export const DEFAULT_STEP_GOAL = 8000;
 

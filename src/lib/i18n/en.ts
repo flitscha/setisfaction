@@ -409,7 +409,18 @@ export const en = {
   "skip.reason.no_time": "No time",
   "skip.reason.no_motivation": "Not in the mood",
   "skip.reason.no_equipment": "Equipment missing",
-  "skip.reason.other": "Other",
+  "skip.placeholder": "e.g. elbow hurts when lowering down",
+
+  "comment.add": "Comment",
+  "comment.placeholder": "e.g. too easy, or: felt it in the wrist",
+
+  "steps.setUp": "Count steps automatically",
+  "steps.intro": "On your Android phone: install the small step app, then connect it. After that it counts in the background.",
+  "steps.download": "1. Download the app",
+  "steps.connect": "2. Connect",
+  "steps.openApp": "Open the step app now",
+  "steps.connected": "Counted automatically · last sync {time}",
+  "steps.disconnect": "Disconnect",
 
   "coach.review": "Weekly review",
   "coach.checkin": "Daily check-in",
@@ -417,7 +428,6 @@ export const en = {
   "coach.yesterday": "Yesterday",
   "coach.steps": "Steps",
   "coach.stepsOfGoal": "{steps} of {goal} steps",
-  "coach.weight": "Body weight (kg)",
   "coach.soreness": "Sore muscles?",
   "coach.sorenessHint": "Tap again for stronger: light, medium, strong, off.",
   "coach.notSore": "Not sore",

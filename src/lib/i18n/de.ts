@@ -387,7 +387,18 @@ export const de: Record<keyof typeof en, string> = {
   "skip.reason.no_time": "Keine Zeit",
   "skip.reason.no_motivation": "Keine Lust",
   "skip.reason.no_equipment": "Gerät fehlt",
-  "skip.reason.other": "Anderes",
+  "skip.placeholder": "z. B. Ellbogen schmerzt beim Ablassen",
+
+  "comment.add": "Kommentar",
+  "comment.placeholder": "z. B. zu leicht, oder: im Handgelenk gespürt",
+
+  "steps.setUp": "Schritte automatisch zählen",
+  "steps.intro": "Am Android-Handy: kleine Schritt-App installieren, dann verbinden. Danach zählt sie im Hintergrund.",
+  "steps.download": "1. App herunterladen",
+  "steps.connect": "2. Verbinden",
+  "steps.openApp": "Schritt-App jetzt öffnen",
+  "steps.connected": "Wird automatisch gezählt · zuletzt {time}",
+  "steps.disconnect": "Trennen",
 
   "coach.review": "Wochenanalyse",
   "coach.checkin": "Tages-Check-in",
@@ -395,7 +406,6 @@ export const de: Record<keyof typeof en, string> = {
   "coach.yesterday": "Gestern",
   "coach.steps": "Schritte",
   "coach.stepsOfGoal": "{steps} von {goal} Schritten",
-  "coach.weight": "Körpergewicht (kg)",
   "coach.soreness": "Muskelkater?",
   "coach.sorenessHint": "Mehrmals tippen für stärker: leicht, mittel, stark, aus.",
   "coach.notSore": "Kein Muskelkater",

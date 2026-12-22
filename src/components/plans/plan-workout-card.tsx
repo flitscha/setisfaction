@@ -8,6 +8,7 @@ import { trpc } from "@/lib/trpc/client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { SetForm, type SetFormValues } from "@/components/sets/set-form";
+import { ExerciseComment } from "@/components/coach/exercise-comment";
 import { useCoachOverview } from "@/components/coach/use-coach-overview";
 import { RestTimer } from "./rest-timer";
 import { SkipDialog } from "./skip-dialog";
@@ -249,7 +250,7 @@ export function PlanWorkoutCard({
                   </p>
                 ) : exercise.skipReason ? (
                   <div className="flex items-center justify-between gap-2 text-sm text-muted">
-                    <span>{t("skip.skipped", { reason: t(`skip.reason.${exercise.skipReason}`) })}</span>
+                    <span className="min-w-0 break-words">{t("skip.skipped", { reason: exercise.skipReason })}</span>
                     {canSkip && (
                       <Button
                         variant="ghost"
@@ -293,6 +294,8 @@ export function PlanWorkoutCard({
                     onCancel={() => setExpandedExerciseId(null)}
                   />
                 )}
+
+                <ExerciseComment exerciseId={exercise.exerciseId} isReadOnly={isReadOnly} />
               </div>
             );
           })}

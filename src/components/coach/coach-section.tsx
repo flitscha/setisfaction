@@ -10,6 +10,7 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { MUSCLES, type Muscle } from "@/lib/coach";
 import { useLocale, useT } from "@/lib/i18n/context";
 import { trpc } from "@/lib/trpc/client";
+import { StepCounterConnection } from "./step-counter-connection";
 import { lastSevenDays, useCoachOverview } from "./use-coach-overview";
 
 type Overview = NonNullable<inferRouterOutputs<AppRouter>["coach"]["overview"]>;
@@ -37,7 +38,8 @@ export function CoachSection({ now, isReadOnly }: { now: Date; isReadOnly: boole
   const dayKey = day === "today" ? days[6] : days[5];
   const checkin = data.checkins.find((c) => c.day === dayKey);
 
-  const checkedInToday = data.checkins.some((c) => c.day === days[6]);
+  // Steps alone don't count: the phone reports those by itself.
+  const checkedInToday = data.checkins.some((c) => c.day === days[6] && c.soreness !== null);
 
   // Collapsed by default so the day's workout stays at the top of the page.
   return (
@@ -61,6 +63,7 @@ export function CoachSection({ now, isReadOnly }: { now: Date; isReadOnly: boole
       >
         <Card className="flex flex-col gap-4">
           <StepsWeek overview={data} days={days} />
+          {!isReadOnly && <StepCounterConnection lastSyncAt={data.lastStepSyncAt ?? null} />}
 
           {!isReadOnly && (
             <>
@@ -142,8 +145,9 @@ function StepsWeek({ overview, days }: { overview: Overview; days: string[] }) {
 function CheckinForm({ day, checkin }: { day: string; checkin: Checkin | undefined }) {
   const t = useT();
   const utils = trpc.useUtils();
-  const [steps, setSteps] = useState(checkin?.steps != null ? String(checkin.steps) : "");
-  const [weight, setWeight] = useState(checkin?.bodyWeightKg != null ? String(checkin.bodyWeightKg) : "");
+  // null = untouched: shows (and keeps following) the saved value.
+  const [typedSteps, setTypedSteps] = useState<string | null>(null);
+  const steps = typedSteps ?? (checkin?.steps != null ? String(checkin.steps) : "");
   // null = not answered yet, {} = explicitly not sore.
   const [soreness, setSoreness] = useState<Soreness | null>(checkin?.soreness ?? null);
 
@@ -167,38 +171,22 @@ function CheckinForm({ day, checkin }: { day: string; checkin: Checkin | undefin
         save.mutate({
           day,
           soreness,
-          steps: steps === "" ? null : Number(steps),
-          bodyWeightKg: weight === "" ? null : Number(weight),
+          steps: typedSteps === null ? undefined : typedSteps === "" ? null : Number(typedSteps),
         });
       }}
     >
-      <div className="grid grid-cols-2 gap-3">
-        <label className="flex flex-col gap-1 text-sm">
-          {t("coach.steps")}
-          <input
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={200000}
-            value={steps}
-            onChange={(e) => setSteps(e.target.value)}
-            className={inputClass}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm">
-          {t("coach.weight")}
-          <input
-            type="number"
-            inputMode="decimal"
-            min={20}
-            max={400}
-            step="any"
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            className={inputClass}
-          />
-        </label>
-      </div>
+      <label className="flex flex-col gap-1 text-sm">
+        {t("coach.steps")}
+        <input
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={200000}
+          value={steps}
+          onChange={(e) => setTypedSteps(e.target.value)}
+          className={inputClass}
+        />
+      </label>
 
       <div className="flex flex-col gap-2">
         <p className="text-sm">{t("coach.soreness")}</p>

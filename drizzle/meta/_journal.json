@@ -120,6 +120,20 @@
       "when": 1797929918656,
       "tag": "0016_enable_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797930066471,
+      "tag": "0017_comments_and_step_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797930113240,
+      "tag": "0018_drop_body_weight",
+      "breakpoints": true
     }
   ]
 }
