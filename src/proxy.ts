@@ -77,8 +77,12 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+// Excluded below because they bring their own login (or need none): the step
+// counter and the AI coach have a token instead of a session, and AI clients
+// look for sign-in settings under .well-known, where a redirect to the login
+// page would confuse them.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/trpc|api/steps|manifest.webmanifest|icon|apple-icon).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/trpc|api/steps|api/mcp|\\.well-known|manifest.webmanifest|icon|apple-icon).*)",
   ],
 };

@@ -14,7 +14,6 @@ import { enqueueNote } from "./voice-queue";
 import { VoiceRecorder } from "./voice-recorder";
 
 // Today's free-text comment on one exercise, for the weekly analysis to read.
-// Renders nothing for an account without the coach features.
 export function ExerciseComment({ exerciseId, isReadOnly }: { exerciseId: string; isReadOnly: boolean }) {
   const t = useT();
   const utils = trpc.useUtils();

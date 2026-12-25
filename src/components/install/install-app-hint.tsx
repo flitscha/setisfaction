@@ -4,8 +4,8 @@ import { useState, useSyncExternalStore } from "react";
 import { Download, EllipsisVertical, Share, Smartphone, SquarePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/lib/i18n/context";
-
-type Platform = "ios" | "android";
+import type { Platform } from "@/lib/platform";
+import { usePlatform } from "@/lib/use-platform";
 
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 
@@ -36,14 +36,6 @@ function useDeferredPrompt() {
   );
 }
 
-function detectPlatform(): Platform | null {
-  const ua = navigator.userAgent;
-  // iPadOS reports itself as a Mac; touch support tells them apart.
-  if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return "ios";
-  if (/android/i.test(ua)) return "android";
-  return null;
-}
-
 export function isRunningInstalled(): boolean {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -70,9 +62,9 @@ const subscribeNever = () => () => {};
 export function InstallAppHint({ collapsible = false }: { collapsible?: boolean }) {
   const t = useT();
   const installPrompt = useDeferredPrompt();
-  // The server can't know the device, so it renders nothing ("server"
-  // snapshot) and the real values apply right after hydration.
-  const detected = useSyncExternalStore(subscribeNever, detectPlatform, () => "server" as const);
+  // The server can't know the device, so it renders nothing and the real
+  // values apply right after hydration.
+  const detected = usePlatform();
   const installed = useSyncExternalStore(subscribeNever, isRunningInstalled, () => true);
   const storedDismissed = useSyncExternalStore(subscribeNever, () => collapsible && readDismissed(), () => true);
   const [dismissed, setDismissed] = useState(false);

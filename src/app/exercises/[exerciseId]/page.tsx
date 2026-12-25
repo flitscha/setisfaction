@@ -4,7 +4,7 @@ import { use, useState } from "react";
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc/client";
 import { ExerciseForm } from "@/components/exercises/exercise-form";
-import { GroupMultiSelect } from "@/components/exercises/group-multi-select";
+import { GroupMultiSelect, groupSelectionInput, groupSelectionOf } from "@/components/exercises/group-multi-select";
 import { TrackedFieldsFieldset, type TrackedFields } from "@/components/exercises/tracked-fields-fieldset";
 import { PrFieldsFieldset } from "@/components/exercises/pr-fields-fieldset";
 import type { TrackedField } from "@/lib/stats";
@@ -68,7 +68,7 @@ function StandardExercisePage({
   const utils = trpc.useUtils();
   const t = useT();
   const { locale } = useLocale();
-  const [groupIds, setGroupIds] = useState(exercise.groupIds);
+  const [groups, setGroups] = useState(() => groupSelectionOf(exercise.groupIds));
   const [trackedFields, setTrackedFields] = useState<TrackedFields>({
     tracksReps: exercise.tracksReps,
     tracksTime: exercise.tracksTime,
@@ -79,7 +79,7 @@ function StandardExercisePage({
 
   const updateStandard = trpc.exercise.updateStandard.useMutation({
     onSuccess: async () => {
-      await utils.exercise.list.invalidate();
+      await Promise.all([utils.exercise.invalidate(), utils.group.list.invalidate()]);
       router.push("/exercises");
     },
   });
@@ -90,7 +90,7 @@ function StandardExercisePage({
       return;
     }
     setValidationError(null);
-    updateStandard.mutate({ id: exercise.id, groupIds, ...trackedFields, prFields });
+    updateStandard.mutate({ id: exercise.id, ...groupSelectionInput(groups), ...trackedFields, prFields });
   }
 
   return (
@@ -105,7 +105,7 @@ function StandardExercisePage({
 
       <PrFieldsFieldset tracked={trackedFields} value={prFields} onChange={setPrFields} />
 
-      <GroupMultiSelect selectedGroupIds={groupIds} onChange={setGroupIds} />
+      <GroupMultiSelect value={groups} onChange={setGroups} />
 
       {(validationError || updateStandard.error) && (
         <p className="text-red-600 text-sm">{validationError ?? updateStandard.error?.message}</p>
@@ -143,21 +143,21 @@ function CustomExercisePage({
 
   const restoreStandard = trpc.exercise.restoreStandard.useMutation({
     onSuccess: async () => {
-      await utils.exercise.list.invalidate();
+      await Promise.all([utils.exercise.invalidate(), utils.group.list.invalidate()]);
       router.push("/exercises");
     },
   });
 
   const updateExercise = trpc.exercise.update.useMutation({
     onSuccess: async () => {
-      await utils.exercise.list.invalidate();
+      await Promise.all([utils.exercise.invalidate(), utils.group.list.invalidate()]);
       router.push("/exercises");
     },
   });
 
   const deleteExercise = trpc.exercise.delete.useMutation({
     onSuccess: async () => {
-      await utils.exercise.list.invalidate();
+      await Promise.all([utils.exercise.invalidate(), utils.group.list.invalidate()]);
       router.push("/exercises");
     },
   });

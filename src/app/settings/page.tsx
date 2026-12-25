@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, ChevronRight, Sparkles } from "lucide-react";
 import { trpc } from "@/lib/trpc/client";
-import { useViewAsUser } from "@/components/admin/view-as-context";
+import { useAppPath, useViewAsUser } from "@/components/admin/view-as-context";
 import { ExerciseCategoryForm } from "@/components/settings/exercise-category-form";
 import { LanguageForm } from "@/components/settings/language-form";
 import { useT } from "@/lib/i18n/context";
@@ -14,6 +15,7 @@ import { useT } from "@/lib/i18n/context";
 export default function SettingsPage() {
   const router = useRouter();
   const t = useT();
+  const appPath = useAppPath();
   const isReadOnly = useViewAsUser() !== null;
   const utils = trpc.useUtils();
   const { data: categories, isLoading } = trpc.settings.exerciseCategories.useQuery();
@@ -39,6 +41,15 @@ export default function SettingsPage() {
       </button>
 
       <h1 className="text-xl font-semibold px-1">{t("settings.title")}</h1>
+
+      <Link href={appPath("/coach")} className="flex items-center gap-3 rounded-2xl border border-card-border bg-card p-3">
+        <Sparkles size={20} className="shrink-0 text-accent" />
+        <span className="flex-1 min-w-0">
+          <span className="block text-sm font-medium">{t("aiCoach.title")}</span>
+          <span className="block text-xs text-muted">{t("aiCoach.settingsHint")}</span>
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-muted" />
+      </Link>
 
       <section className="flex flex-col gap-3">
         <div className="px-1">

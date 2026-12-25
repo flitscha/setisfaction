@@ -52,10 +52,6 @@ export const profiles = pgTable(
     // always have.
     wantsCalisthenics: boolean("wants_calisthenics").notNull().default(true),
     wantsGym: boolean("wants_gym").notNull().default(false),
-    // Opts an account into the experimental coach features (daily check-in,
-    // step tracking, skip reasons, weekly review — see CLAUDE.md's "Coach").
-    // No UI on purpose; switched per account with scripts/coach.mjs.
-    coachEnabled: boolean("coach_enabled").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("profiles_lower_username_idx").on(sql`lower(${table.username})`)],
@@ -380,9 +376,27 @@ export const stepDevices = pgTable(
   (table) => [uniqueIndex("step_devices_token_hash_idx").on(table.tokenHash)],
 ).enableRLS();
 
-// Written by scripts/coach.mjs (the weekly analysis that runs outside the
-// app), only ever read by the app. `plan` is a snapshot of what was applied,
-// so an earlier week's plan can be restored.
+// What an AI coach works with (see src/server/coach), one row per user, only
+// once there is something to store. The personal link contains a token, of
+// which only a hash is kept; null = no link.
+export const coachSettings = pgTable(
+  "coach_settings",
+  {
+    userId: uuid("user_id").primaryKey(),
+    // Goals, equipment, available days, injuries: written by the user or the
+    // coach, and the coach's only memory between two conversations.
+    notes: text("notes").notNull().default(""),
+    // IANA name, from the browser that created the link. Null = the default.
+    timeZone: text("time_zone"),
+    tokenHash: text("token_hash"),
+    lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
+  },
+  (table) => [uniqueIndex("coach_settings_token_hash_idx").on(table.tokenHash)],
+).enableRLS();
+
+// Written by the coach (applyPlan in src/server/coach/plan.ts), only ever read
+// by the app. `plan` is a snapshot of what was applied, so an earlier week's
+// plan can be restored.
 export const coachReviews = pgTable(
   "coach_reviews",
   {

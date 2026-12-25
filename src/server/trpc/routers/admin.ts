@@ -6,6 +6,7 @@ import { db } from "@/server/db";
 import { resolveUsernames } from "@/server/db/usernames";
 import {
   coachReviews,
+  coachSettings,
   dailyCheckins,
   exerciseComments,
   voiceNotes,
@@ -16,6 +17,8 @@ import {
   profiles,
   sets,
   stepDevices,
+  trainingPlans,
+  workouts,
 } from "@/server/db/schema";
 import { adminProcedure, protectedProcedure, router } from "../trpc";
 
@@ -99,6 +102,9 @@ export const adminRouter = router({
       await tx.delete(voiceNotes).where(eq(voiceNotes.userId, input.userId));
       await tx.delete(exerciseComments).where(eq(exerciseComments.userId, input.userId));
       await tx.delete(stepDevices).where(eq(stepDevices.userId, input.userId));
+      await tx.delete(trainingPlans).where(eq(trainingPlans.userId, input.userId));
+      await tx.delete(workouts).where(eq(workouts.userId, input.userId));
+      await tx.delete(coachSettings).where(eq(coachSettings.userId, input.userId));
       await tx.delete(coachReviews).where(eq(coachReviews.userId, input.userId));
       await tx.delete(profiles).where(eq(profiles.userId, input.userId));
     });

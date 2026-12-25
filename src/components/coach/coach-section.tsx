@@ -10,6 +10,8 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { MUSCLES, type Muscle } from "@/lib/coach";
 import { useLocale, useT } from "@/lib/i18n/context";
 import { trpc } from "@/lib/trpc/client";
+import { usePlatform } from "@/lib/use-platform";
+import { AiCoachCard } from "./ai-coach-card";
 import { StepCounterConnection } from "./step-counter-connection";
 import { lastSevenDays, useCoachOverview } from "./use-coach-overview";
 import { useVoiceUpload } from "./use-voice-notes";
@@ -27,18 +29,24 @@ const LEVEL_CLASS: Record<number, string> = {
 
 const inputClass = "border border-card-border rounded-lg px-3 py-2 bg-transparent w-full";
 
-// Everything experimental on the Today page besides skipping. Renders nothing
-// unless the account has the coach features (coach.overview returns null).
+// Everything on the Today page that isn't about logging sets: steps, the
+// coach's review and the check-in.
 export function CoachSection({ now, isReadOnly }: { now: Date; isReadOnly: boolean }) {
   const t = useT();
   const { data } = useCoachOverview();
   const { data: me } = trpc.auth.me.useQuery();
   useVoiceUpload(data && !isReadOnly ? me?.username : undefined);
   const days = lastSevenDays(now);
+  const platform = usePlatform();
   const [day, setDay] = useState<"today" | "yesterday">("today");
   if (!data) return null;
 
   const dayKey = day === "today" ? days[6] : days[5];
+  const lastStepSyncAt = data.lastStepSyncAt ?? null;
+  // An empty week would only be in the way for someone who doesn't count steps.
+  const countsSteps = lastStepSyncAt !== null || data.checkins.some((c) => c.steps !== null && days.includes(c.day));
+  // The step app is Android only.
+  const canConnectSteps = !isReadOnly && platform !== "ios" && platform !== "server";
   const checkin = data.checkins.find((c) => c.day === dayKey);
 
   // Steps alone don't count: the phone reports those by itself.
@@ -48,10 +56,14 @@ export function CoachSection({ now, isReadOnly }: { now: Date; isReadOnly: boole
   // except the steps: hidden in the check-in, connecting the phone wasn't found.
   return (
     <div className="flex flex-col gap-3">
-      <Card className="flex flex-col gap-3">
-        <StepsWeek overview={data} days={days} />
-        {!isReadOnly && <StepCounterConnection lastSyncAt={data.lastStepSyncAt ?? null} />}
-      </Card>
+      {(countsSteps || canConnectSteps) && (
+        <Card className="flex flex-col gap-3">
+          {countsSteps && <StepsWeek overview={data} days={days} />}
+          {canConnectSteps && <StepCounterConnection lastSyncAt={lastStepSyncAt} now={now} isAndroid={platform === "android"} />}
+        </Card>
+      )}
+
+      {!isReadOnly && <AiCoachCard now={now} lastReviewDay={data.review?.day ?? null} />}
 
       {data.review && (
         <CollapsibleSection

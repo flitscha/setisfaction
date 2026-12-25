@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLocale, useT } from "@/lib/i18n/context";
 import { trpc } from "@/lib/trpc/client";
@@ -16,7 +17,23 @@ function pairingUrl(token: string) {
   return `intent://pair?token=${token}#Intent;scheme=setisfaction-steps;package=app.setisfaction.steps;end`;
 }
 
-export function StepCounterConnection({ lastSyncAt }: { lastSyncAt: Date | null }) {
+// Opens the step app, which syncs and comes straight back; Today refetches as
+// soon as it's visible again. Uses the pairing host without a token, because
+// that already makes the first version of the app sync (it just stays open).
+const SYNC_URL = "intent://pair?sync=1#Intent;scheme=setisfaction-steps;package=app.setisfaction.steps;end";
+
+// It syncs hourly; a phone that is merely idle can take a little longer.
+const LATE_MS = 3 * 60 * 60 * 1000;
+
+export function StepCounterConnection({
+  lastSyncAt,
+  now,
+  isAndroid,
+}: {
+  lastSyncAt: Date | null;
+  now: Date;
+  isAndroid: boolean;
+}) {
   const t = useT();
   const { locale } = useLocale();
   const utils = trpc.useUtils();
@@ -26,24 +43,33 @@ export function StepCounterConnection({ lastSyncAt }: { lastSyncAt: Date | null 
 
   if (lastSyncAt) {
     return (
-      <div className="flex items-center justify-between gap-2 text-xs text-muted">
-        <span>
-          {t("steps.connected", {
-            time: lastSyncAt.toLocaleString(locale === "de" ? "de-DE" : "en-US", {
-              weekday: "short",
-              hour: "2-digit",
-              minute: "2-digit",
-            }),
-          })}
-        </span>
-        <button
-          type="button"
-          onClick={() => disconnect.mutate()}
-          disabled={disconnect.isPending}
-          className="py-2 underline-offset-2 hover:underline"
-        >
-          {t("steps.disconnect")}
-        </button>
+      <div className="flex flex-col gap-2 text-xs text-muted">
+        {isAndroid && (
+          <a href={SYNC_URL} className={`${linkButtonClass} gap-2 border border-card-border text-foreground`}>
+            <RefreshCw size={16} />
+            {t("steps.syncNow")}
+          </a>
+        )}
+        {isAndroid && now.getTime() - lastSyncAt.getTime() > LATE_MS && <p>{t("steps.late")}</p>}
+        <div className="flex items-center justify-between gap-2">
+          <span>
+            {t("steps.connected", {
+              time: lastSyncAt.toLocaleString(locale === "de" ? "de-DE" : "en-US", {
+                weekday: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
+            })}
+          </span>
+          <button
+            type="button"
+            onClick={() => disconnect.mutate()}
+            disabled={disconnect.isPending}
+            className="py-2 underline-offset-2 hover:underline"
+          >
+            {t("steps.disconnect")}
+          </button>
+        </div>
       </div>
     );
   }

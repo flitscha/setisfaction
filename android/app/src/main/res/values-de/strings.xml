@@ -11,6 +11,9 @@
     <string name="no_play_services">Die Google Play-Dienste fehlen oder sind zu alt. Bitte aktualisiere sie.</string>
     <string name="syncing">Wird synchronisiert…</string>
     <string name="synced">Verbunden ✓\n\nHeute: %1$d Schritte\nZuletzt gesendet: %2$s\n\nDas Zählen läuft von selbst, du kannst die App schließen.</string>
+    <string name="sent">Setisfaction: %1$d Schritte synchronisiert</string>
+    <string name="allow_background">Im Hintergrund erlauben</string>
+    <string name="background_restricted">Dein Handy bremst diese App, um Akku zu sparen. Schritte können deshalb verspätet ankommen.</string>
     <string name="unauthorized">Die Verbindung gilt nicht mehr. Bitte verbinde dich in Setisfaction neu.</string>
     <string name="failed">Synchronisieren fehlgeschlagen: %1$s\n\nEs wird von selbst erneut versucht.</string>
 </resources>

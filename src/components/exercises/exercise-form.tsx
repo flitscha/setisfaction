@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { GroupMultiSelect } from "./group-multi-select";
+import { GroupMultiSelect, groupSelectionInput, groupSelectionOf } from "./group-multi-select";
 import { TrackedFieldsFieldset } from "./tracked-fields-fieldset";
 import { PrFieldsFieldset } from "./pr-fields-fieldset";
 import type { TrackedField } from "@/lib/stats";
@@ -16,6 +16,7 @@ export type ExerciseFormValues = {
   tracksTime: boolean;
   tracksWeight: boolean;
   groupIds: string[];
+  newGroupNames: string[];
   // Undefined = never chosen, keeps following the default (see lib/pr.ts).
   prFields?: TrackedField[];
 };
@@ -29,23 +30,23 @@ export function ExerciseForm({
   submitLabel,
   errorMessage,
 }: {
-  initialValues?: ExerciseFormValues;
+  initialValues?: Omit<ExerciseFormValues, "newGroupNames">;
   onSubmit: (values: ExerciseFormValues) => void;
   isSubmitting: boolean;
   submitLabel: string;
   errorMessage?: string | null;
 }) {
   const t = useT();
-  const [values, setValues] = useState<ExerciseFormValues>(
+  const [values, setValues] = useState<Omit<ExerciseFormValues, "groupIds" | "newGroupNames">>(
     initialValues ?? {
       name: "",
       description: "",
       tracksReps: true,
       tracksTime: false,
       tracksWeight: false,
-      groupIds: [],
     },
   );
+  const [groups, setGroups] = useState(() => groupSelectionOf(initialValues?.groupIds ?? []));
   const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
@@ -57,7 +58,7 @@ export function ExerciseForm({
     }
 
     setValidationError(null);
-    onSubmit(values);
+    onSubmit({ ...values, ...groupSelectionInput(groups) });
   }
 
   return (
@@ -88,10 +89,7 @@ export function ExerciseForm({
 
       <PrFieldsFieldset tracked={values} value={values.prFields} onChange={(prFields) => setValues((v) => ({ ...v, prFields }))} />
 
-      <GroupMultiSelect
-        selectedGroupIds={values.groupIds}
-        onChange={(groupIds) => setValues((v) => ({ ...v, groupIds }))}
-      />
+      <GroupMultiSelect value={groups} onChange={setGroups} />
 
       {(validationError || errorMessage) && <p className="text-red-600 text-sm">{validationError ?? errorMessage}</p>}
 

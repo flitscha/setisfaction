@@ -9,7 +9,6 @@ export function lastSevenDays(now: Date): string[] {
   );
 }
 
-// `data` is null for an account without the coach features.
 export function useCoachOverview() {
   const now = useNow();
   const days = useMemo(() => lastSevenDays(now), [now]);

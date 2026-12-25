@@ -38,3 +38,9 @@ adb shell am start -W -a android.intent.action.VIEW -d "setisfaction-steps://pai
 wait_for "Send your step count"
 tap "Connect"
 wait_for "no longer valid"
+
+# The web app's sync button. The connection is invalid here, so instead of
+# going back to the browser it has to stay open and say so.
+adb shell am start -W -a android.intent.action.VIEW -d "setisfaction-steps://pair?sync=1" $PKG
+sleep 3
+wait_for "no longer valid"

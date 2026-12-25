@@ -2,14 +2,9 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
+import { isUniqueViolation } from "@/server/db/errors";
 import { exercises, workoutExercises, workouts } from "@/server/db/schema";
 import { readProcedure, router, writeProcedure } from "../trpc";
-
-const UNIQUE_VIOLATION = "23505";
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === UNIQUE_VIOLATION;
-}
 
 // One entry per set — a null entry means "not fixed for that particular set,
 // log it during the workout instead," so a plan can mix a fixed pyramid

@@ -11,6 +11,9 @@
     <string name="no_play_services">Google Play services is missing or too old. Please update it.</string>
     <string name="syncing">Syncing…</string>
     <string name="synced">Connected ✓\n\nToday: %1$d steps\nLast sync: %2$s\n\nCounting runs by itself, you can close this app.</string>
+    <string name="sent">Setisfaction: %1$d steps synced</string>
+    <string name="allow_background">Allow in the background</string>
+    <string name="background_restricted">Your phone is holding this app back to save battery, so steps may arrive late.</string>
     <string name="unauthorized">The connection is no longer valid. Please connect again in Setisfaction.</string>
     <string name="failed">Couldn\'t sync: %1$s\n\nIt will try again by itself.</string>
 </resources>

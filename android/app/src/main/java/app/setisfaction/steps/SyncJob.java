@@ -16,6 +16,7 @@ public class SyncJob extends JobService {
 
     @Override
     public boolean onStopJob(JobParameters params) {
-        return false;
+        // Cut off halfway, for example because the connection dropped.
+        return true;
     }
 }

@@ -19,6 +19,9 @@ export const SKIP_REASONS = ["sore", "pain", "tired", "no_time", "no_motivation"
 export const MAX_NOTE_LENGTH = 5000;
 export const MAX_VOICE_SECONDS = 5 * 60;
 
+// Goals and other notes for the coach.
+export const MAX_COACH_NOTES_LENGTH = 5000;
+
 export const DEFAULT_STEP_GOAL = 8000;
 
 // Gaps outside this window aren't rest: shorter means several sets were

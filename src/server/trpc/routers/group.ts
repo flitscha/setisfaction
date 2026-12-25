@@ -2,14 +2,9 @@ import { TRPCError } from "@trpc/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
+import { isUniqueViolation } from "@/server/db/errors";
 import { exerciseGroups } from "@/server/db/schema";
 import { readProcedure, router, writeProcedure } from "../trpc";
-
-const UNIQUE_VIOLATION = "23505";
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === UNIQUE_VIOLATION;
-}
 
 export const groupRouter = router({
   list: readProcedure.query(({ ctx }) =>

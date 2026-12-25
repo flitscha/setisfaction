@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { and, eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
+import { isUniqueViolation } from "@/server/db/errors";
 import { resolveUsernames } from "@/server/db/usernames";
 import { exerciseGroups, friendRequests, friendships } from "@/server/db/schema";
 import { protectedProcedure, router, writeProcedure } from "../trpc";
@@ -153,7 +154,7 @@ export const communityRouter = router({
     try {
       await db.insert(friendRequests).values({ fromUserId: ctx.userId, toUserId: input.userId });
     } catch (error) {
-      if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      if (isUniqueViolation(error)) {
         throw new TRPCError({ code: "CONFLICT", message: "Request already sent." });
       }
       throw error;

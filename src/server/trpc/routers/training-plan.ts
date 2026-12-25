@@ -2,14 +2,9 @@ import { TRPCError } from "@trpc/server";
 import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
+import { isUniqueViolation } from "@/server/db/errors";
 import { exercises, planSkips, sets, trainingPlanWorkouts, trainingPlans, workoutExercises, workouts } from "@/server/db/schema";
 import { readProcedure, router, writeProcedure } from "../trpc";
-
-const UNIQUE_VIOLATION = "23505";
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === UNIQUE_VIOLATION;
-}
 
 // weekday matches JS's Date#getDay() (0 = Sunday .. 6 = Saturday) — the
 // client computes it locally (never on the server, which doesn't know the
@@ -42,7 +37,7 @@ function onlyScheduledDays(schedule: z.infer<typeof scheduleEntry>[]) {
 // this workout or from the normal "New set" flow, so the two never
 // disagree about what's already done.
 //
-// An exercise deliberately skipped for `dayKey` (coach feature, see
+// An exercise deliberately skipped for `dayKey` (see
 // coach.skipExercises) counts as settled, so it neither keeps the workout
 // open nor brings it back tomorrow as a catch-up.
 async function loadWorkoutProgress(

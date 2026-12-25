@@ -1,8 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
-import { dailyCheckins, profiles, stepDevices } from "@/server/db/schema";
-import { hashStepToken } from "@/server/db/step-token";
+import { dailyCheckins, stepDevices } from "@/server/db/schema";
+import { hashToken } from "@/server/db/token";
 
 const body = z.object({
   days: z.array(z.object({ day: z.iso.date(), steps: z.number().int().min(0).max(200_000) })).max(10),
@@ -18,8 +18,7 @@ export async function POST(request: Request) {
   const [device] = await db
     .select({ userId: stepDevices.userId })
     .from(stepDevices)
-    .innerJoin(profiles, and(eq(profiles.userId, stepDevices.userId), eq(profiles.coachEnabled, true)))
-    .where(eq(stepDevices.tokenHash, hashStepToken(token)));
+    .where(eq(stepDevices.tokenHash, hashToken(token)));
   if (!device) return new Response(null, { status: 401 });
 
   const parsed = body.safeParse(await request.json().catch(() => null));

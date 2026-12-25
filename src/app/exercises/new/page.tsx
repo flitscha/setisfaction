@@ -13,7 +13,7 @@ export default function NewExercisePage() {
 
   const createExercise = trpc.exercise.create.useMutation({
     onSuccess: async () => {
-      await utils.exercise.list.invalidate();
+      await Promise.all([utils.exercise.list.invalidate(), utils.group.list.invalidate()]);
       router.push("/exercises");
     },
   });

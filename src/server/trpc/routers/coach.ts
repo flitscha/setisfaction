@@ -1,8 +1,7 @@
-import { randomBytes } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { and, asc, count, desc, eq, gte, inArray, lte } from "drizzle-orm";
 import { z } from "zod";
-import { DEFAULT_STEP_GOAL, MAX_NOTE_LENGTH, MAX_VOICE_SECONDS, MUSCLES, medianRestSeconds } from "@/lib/coach";
+import { DEFAULT_STEP_GOAL, MAX_COACH_NOTES_LENGTH, MAX_NOTE_LENGTH, MAX_VOICE_SECONDS, MUSCLES, medianRestSeconds } from "@/lib/coach";
 import { db } from "@/server/db";
 import {
   coachReviews,
@@ -10,12 +9,13 @@ import {
   exerciseComments,
   exercises,
   planSkips,
-  profiles,
   sets,
   stepDevices,
   voiceNotes,
 } from "@/server/db/schema";
-import { hashStepToken } from "@/server/db/step-token";
+import { createCoachToken, getCoachSettings, removeCoachToken, saveCoachNotes } from "@/server/coach/settings";
+import { voiceNoteAudio } from "@/server/coach/voice";
+import { createToken, hashToken } from "@/server/db/token";
 import { readProcedure, router, writeProcedure } from "../trpc";
 
 const dayKey = z.iso.date();
@@ -23,12 +23,14 @@ const dayKey = z.iso.date();
 const MAX_STORED_VOICE_NOTES = 200;
 const REST_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
-async function isCoachEnabled(userId: string): Promise<boolean> {
-  const [profile] = await db
-    .select({ coachEnabled: profiles.coachEnabled })
-    .from(profiles)
-    .where(eq(profiles.userId, userId));
-  return profile?.coachEnabled ?? false;
+// Postgres knows the same names, except for bare offsets like "+01:00".
+function isTimeZone(name: string) {
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: name });
+    return /^[A-Za-z]/.test(name);
+  } catch {
+    return false;
+  }
 }
 
 async function assertCanUseExercises(exerciseIds: string[], userId: string) {
@@ -41,20 +43,8 @@ async function assertCanUseExercises(exerciseIds: string[], userId: string) {
   }
 }
 
-// The UI hides everything for other accounts; this is the actual gate.
-const coachWriteProcedure = writeProcedure.use(async ({ ctx, next }) => {
-  if (!(await isCoachEnabled(ctx.userId))) {
-    throw new TRPCError({ code: "FORBIDDEN" });
-  }
-  return next({ ctx });
-});
-
 export const coachRouter = router({
-  // Null for an account without the coach features — the one signal the UI
-  // uses to decide whether to show any of them.
   overview: readProcedure.input(z.object({ from: dayKey, to: dayKey })).query(async ({ ctx, input }) => {
-    if (!(await isCoachEnabled(ctx.viewUserId))) return null;
-
     const [checkins, [review], recentSets, comments, recordings, [device]] = await Promise.all([
       db
         .select()
@@ -106,7 +96,7 @@ export const coachRouter = router({
     };
   }),
 
-  saveCheckin: coachWriteProcedure
+  saveCheckin: writeProcedure
     .input(
       z.object({
         day: dayKey,
@@ -126,7 +116,7 @@ export const coachRouter = router({
       return { success: true };
     }),
 
-  skipExercises: coachWriteProcedure
+  skipExercises: writeProcedure
     .input(z.object({ day: dayKey, exerciseIds: z.array(z.string().uuid()).min(1).max(50), reason: z.string().trim().min(1).max(MAX_NOTE_LENGTH) }))
     .mutation(async ({ ctx, input }) => {
       const exerciseIds = [...new Set(input.exerciseIds)];
@@ -141,7 +131,7 @@ export const coachRouter = router({
       return { success: true };
     }),
 
-  unskipExercise: coachWriteProcedure
+  unskipExercise: writeProcedure
     .input(z.object({ day: dayKey, exerciseId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       await db
@@ -157,7 +147,7 @@ export const coachRouter = router({
     }),
 
   // One comment per exercise and day; saving it empty removes it.
-  saveComment: coachWriteProcedure
+  saveComment: writeProcedure
     .input(z.object({ day: dayKey, exerciseId: z.string().uuid(), body: z.string().trim().max(MAX_NOTE_LENGTH) }))
     .mutation(async ({ ctx, input }) => {
       const { day, exerciseId, body } = input;
@@ -184,7 +174,7 @@ export const coachRouter = router({
       return { success: true };
     }),
 
-  addVoiceNote: coachWriteProcedure
+  addVoiceNote: writeProcedure
     .input(
       z.object({
         id: z.string().uuid(),
@@ -208,24 +198,21 @@ export const coachRouter = router({
     }),
 
   voiceAudio: readProcedure.input(z.object({ id: z.string().uuid() })).query(async ({ ctx, input }) => {
-    const [note] = await db
-      .select({ mimeType: voiceNotes.mimeType, audio: voiceNotes.audio })
-      .from(voiceNotes)
-      .where(and(eq(voiceNotes.id, input.id), eq(voiceNotes.userId, ctx.viewUserId)));
+    const note = await voiceNoteAudio(ctx.viewUserId, input.id);
     if (!note) throw new TRPCError({ code: "NOT_FOUND" });
     return { mimeType: note.mimeType, audio: note.audio.toString("base64") };
   }),
 
-  deleteVoiceNote: coachWriteProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
+  deleteVoiceNote: writeProcedure.input(z.object({ id: z.string().uuid() })).mutation(async ({ ctx, input }) => {
     await db.delete(voiceNotes).where(and(eq(voiceNotes.id, input.id), eq(voiceNotes.userId, ctx.userId)));
     return { success: true };
   }),
 
   // Replaces any earlier token, so connecting a new phone cuts off the old
   // one. The token itself is only ever returned here, never stored.
-  createStepToken: coachWriteProcedure.mutation(async ({ ctx }) => {
-    const token = randomBytes(32).toString("base64url");
-    const values = { tokenHash: hashStepToken(token), createdAt: new Date(), lastSyncAt: null };
+  createStepToken: writeProcedure.mutation(async ({ ctx }) => {
+    const token = createToken();
+    const values = { tokenHash: hashToken(token), createdAt: new Date(), lastSyncAt: null };
     await db
       .insert(stepDevices)
       .values({ userId: ctx.userId, ...values })
@@ -233,8 +220,30 @@ export const coachRouter = router({
     return { token };
   }),
 
-  disconnectSteps: coachWriteProcedure.mutation(async ({ ctx }) => {
+  disconnectSteps: writeProcedure.mutation(async ({ ctx }) => {
     await db.delete(stepDevices).where(eq(stepDevices.userId, ctx.userId));
+    return { success: true };
+  }),
+
+  // The user's own notes for the coach, and whether an AI has the link.
+  settings: readProcedure.query(async ({ ctx }) => {
+    const { notes, hasLink, lastUsedAt } = await getCoachSettings(ctx.viewUserId);
+    return { notes, hasLink, lastUsedAt };
+  }),
+
+  saveNotes: writeProcedure
+    .input(z.object({ notes: z.string().trim().max(MAX_COACH_NOTES_LENGTH) }))
+    .mutation(async ({ ctx, input }) => {
+      await saveCoachNotes(ctx.userId, input.notes);
+      return { success: true };
+    }),
+
+  createLink: writeProcedure
+    .input(z.object({ timeZone: z.string().max(100).refine(isTimeZone) }))
+    .mutation(async ({ ctx, input }) => ({ token: await createCoachToken(ctx.userId, input.timeZone) })),
+
+  removeLink: writeProcedure.mutation(async ({ ctx }) => {
+    await removeCoachToken(ctx.userId);
     return { success: true };
   }),
 });

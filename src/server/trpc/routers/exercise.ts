@@ -1,5 +1,5 @@
 import { TRPCError } from "@trpc/server";
-import { and, count, eq, inArray, isNotNull, isNull, notInArray, or } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, isNull, notInArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/server/db";
 import {
@@ -12,6 +12,7 @@ import {
   workoutExercises,
   workouts,
 } from "@/server/db/schema";
+import { isUniqueViolation } from "@/server/db/errors";
 import { getStoredPrFields } from "@/server/db/pr-settings";
 import { defaultPrFields } from "@/lib/pr";
 import { availableTrackedFields } from "@/lib/tracked-fields";
@@ -19,6 +20,9 @@ import { readProcedure, router, writeProcedure } from "../trpc";
 
 // Omitted = leave this user's PR choice for the exercise as it is.
 const prFieldsInput = z.array(z.enum(["reps", "time", "weight", "volume"])).min(1).optional();
+
+// Groups created along with saving the exercise.
+const newGroupNamesInput = z.array(z.string().trim().min(1).max(50)).max(10).default([]);
 
 const exerciseFields = z.object({
   name: z.string().trim().min(1, "Name is required").max(100),
@@ -32,6 +36,7 @@ const exerciseFields = z.object({
   tracksTime: z.boolean(),
   tracksWeight: z.boolean(),
   groupIds: z.array(z.string().uuid()).default([]),
+  newGroupNames: newGroupNamesInput,
   prFields: prFieldsInput,
 });
 
@@ -47,13 +52,6 @@ const trackedFieldIssue = {
 const createExerciseInput = exerciseFields.refine(hasTrackedField, trackedFieldIssue);
 const updateExerciseInput = exerciseFields.extend({ id: z.string().uuid() }).refine(hasTrackedField, trackedFieldIssue);
 
-// Postgres unique_violation error code.
-const UNIQUE_VIOLATION = "23505";
-
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === UNIQUE_VIOLATION;
-}
-
 // Verifies the given group ids belong to the user, so a exercise can't be linked to someone else's group.
 async function assertOwnsGroups(groupIds: string[], userId: string) {
   if (groupIds.length === 0) return;
@@ -67,6 +65,27 @@ async function assertOwnsGroups(groupIds: string[], userId: string) {
 }
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+// The chosen groups plus the newly named ones. A name that already exists
+// (ignoring case) means that group rather than an error.
+async function withNewGroups(tx: Tx, userId: string, groupIds: string[], newGroupNames: string[]) {
+  if (newGroupNames.length === 0) return [...new Set(groupIds)];
+  const names = [...new Map(newGroupNames.map((name) => [name.toLowerCase(), name])).values()];
+  await tx
+    .insert(exerciseGroups)
+    .values(names.map((name) => ({ name, userId })))
+    .onConflictDoNothing();
+  const named = await tx
+    .select({ id: exerciseGroups.id })
+    .from(exerciseGroups)
+    .where(
+      and(
+        eq(exerciseGroups.userId, userId),
+        or(...names.map((name) => sql`lower(${exerciseGroups.name}) = lower(${name})`)),
+      ),
+    );
+  return [...new Set([...groupIds, ...named.map((group) => group.id)])];
+}
 
 // Stores this user's PR-field choice for an exercise — or removes it when it
 // matches the default, so "never chosen" stays distinguishable and keeps
@@ -245,11 +264,12 @@ export const exerciseRouter = router({
   }),
 
   create: writeProcedure.input(createExerciseInput).mutation(async ({ ctx, input }) => {
-    const { groupIds, prFields, ...values } = input;
-    await assertOwnsGroups(groupIds, ctx.userId);
+    const { groupIds: chosenGroupIds, newGroupNames, prFields, ...values } = input;
+    await assertOwnsGroups(chosenGroupIds, ctx.userId);
 
     try {
       return await db.transaction(async (tx) => {
+        const groupIds = await withNewGroups(tx, ctx.userId, chosenGroupIds, newGroupNames);
         const [exercise] = await tx
           .insert(exercises)
           .values({ ...values, userId: ctx.userId })
@@ -275,11 +295,12 @@ export const exerciseRouter = router({
   // stays comparable. Only a user's own exercises can be renamed/redescribed;
   // see updateStandard for what a standard exercise's own page can change.
   update: writeProcedure.input(updateExerciseInput).mutation(async ({ ctx, input }) => {
-    const { id, groupIds, prFields, ...values } = input;
-    await assertOwnsGroups(groupIds, ctx.userId);
+    const { id, groupIds: chosenGroupIds, newGroupNames, prFields, ...values } = input;
+    await assertOwnsGroups(chosenGroupIds, ctx.userId);
 
     try {
       return await db.transaction(async (tx) => {
+        const groupIds = await withNewGroups(tx, ctx.userId, chosenGroupIds, newGroupNames);
         const [exercise] = await tx
           .update(exercises)
           .set(values)
@@ -318,6 +339,7 @@ export const exerciseRouter = router({
         .object({
           id: z.string().uuid(),
           groupIds: z.array(z.string().uuid()).default([]),
+          newGroupNames: newGroupNamesInput,
           tracksReps: z.boolean(),
           tracksTime: z.boolean(),
           tracksWeight: z.boolean(),
@@ -326,8 +348,8 @@ export const exerciseRouter = router({
         .refine(hasTrackedField, trackedFieldIssue),
     )
     .mutation(async ({ ctx, input }) => {
-      const { id, groupIds, tracksReps, tracksTime, tracksWeight, prFields } = input;
-      await assertOwnsGroups(groupIds, ctx.userId);
+      const { id, groupIds: chosenGroupIds, newGroupNames, tracksReps, tracksTime, tracksWeight, prFields } = input;
+      await assertOwnsGroups(chosenGroupIds, ctx.userId);
 
       const [standard] = await db
         .select()
@@ -350,6 +372,7 @@ export const exerciseRouter = router({
         const ownGroupIds = ownGroups.map((g) => g.id);
 
         await db.transaction(async (tx) => {
+          const groupIds = await withNewGroups(tx, ctx.userId, chosenGroupIds, newGroupNames);
           if (ownGroupIds.length > 0) {
             await tx
               .delete(exerciseGroupMembers)
@@ -366,6 +389,7 @@ export const exerciseRouter = router({
 
       try {
         const fork = await db.transaction(async (tx) => {
+          const groupIds = await withNewGroups(tx, ctx.userId, chosenGroupIds, newGroupNames);
           const [fork] = await tx
             .insert(exercises)
             .values({

@@ -1,7 +1,6 @@
 "use client";
 
 import { Suspense, lazy } from "react";
-import { useCoachOverview } from "@/components/coach/use-coach-overview";
 
 export type ExerciseTitleProps = {
   // The exercise's real (untranslated) name, which animations are found by.
@@ -21,10 +20,7 @@ const AnimatedPlayer = lazy(() =>
 );
 
 // An exercise's name with a small picture; tapping it plays the animation.
-// Just the name for accounts without the coach features (still a trial).
 export function ExerciseTitle(props: ExerciseTitleProps) {
-  const { data } = useCoachOverview();
-  if (!data) return <PlainTitle {...props} />;
   return (
     <Suspense
       fallback={
@@ -41,8 +37,6 @@ export function ExerciseTitle(props: ExerciseTitleProps) {
 
 // Only the animation, for places that are already expanded.
 export function ExerciseDemo({ name }: { name: string }) {
-  const { data } = useCoachOverview();
-  if (!data) return null;
   return (
     <Suspense fallback={<div className="aspect-[4/3] w-full rounded-xl border border-card-border" />}>
       <AnimatedPlayer name={name} />
